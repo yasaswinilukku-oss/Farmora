@@ -1,0 +1,3733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroSense 3D — Smart Agriculture Management System</title>
+
+<!-- ============================================================
+     AGROSENSE 3D — FULL STACK SMART AGRICULTURE SYSTEM
+     Single-file HTML application
+     Features:
+       • Three.js 3D farm with crops, drone, tractor, irrigation
+       • Live IoT sensor simulation with real-time updates
+       • AI auto-irrigation & disease prediction engine
+       • Chart.js analytics, sparklines, heatmap
+       • WebAudio API sound effects (irrigation, rain, drone, ambient)
+       • Day/night cycle, rain particle system
+       • Login auth, toast notifications, alerts
+       • Glassmorphism UI with dark futuristic theme
+       • Fully responsive layout
+     ============================================================ -->
+
+<!-- External CDN Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+
+<style>
+/* ===== GOOGLE FONTS ===== */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+
+/* ===== CSS RESET & ROOT VARIABLES ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  /* Core palette — deep space navy with neon accents */
+  --bg-deepest:   #010810;
+  --bg-deep:      #020d1a;
+  --bg-mid:       #041526;
+  --bg-surface:   #061d35;
+  --bg-glass:     rgba(4, 21, 38, 0.88);
+  --bg-glass2:    rgba(2, 12, 24, 0.92);
+
+  /* Accent colors */
+  --green:        #00ff88;
+  --green-dim:    #00cc6a;
+  --cyan:         #00d4ff;
+  --cyan-dim:     #00aacc;
+  --orange:       #ff6b35;
+  --yellow:       #ffcc00;
+  --red:          #ff3355;
+  --red-dim:      #cc2244;
+  --purple:       #8855ff;
+
+  /* Text */
+  --text-bright:  #e8f4f8;
+  --text-mid:     #8ab8cc;
+  --text-dim:     #4a7a8a;
+  --text-ghost:   #254555;
+
+  /* Borders */
+  --border-g:     rgba(0, 255, 136, 0.18);
+  --border-c:     rgba(0, 212, 255, 0.18);
+  --border-w:     rgba(255, 255, 255, 0.06);
+
+  /* Misc */
+  --radius:       10px;
+  --radius-lg:    16px;
+  --transition:   0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ===== BASE ===== */
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg-deepest);
+  color: var(--text-bright);
+  font-family: 'Exo 2', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* ===== SCROLLBARS ===== */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-g); border-radius: 2px; }
+
+/* ===================================================================
+   LOGIN SCREEN
+   =================================================================== */
+#login-screen {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 30% 40%, rgba(0,255,136,0.06) 0%, transparent 60%),
+              radial-gradient(ellipse at 70% 60%, rgba(0,212,255,0.05) 0%, transparent 60%),
+              var(--bg-deepest);
+  overflow: hidden;
+}
+
+/* Animated background grid */
+#login-screen::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,255,136,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,136,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: gridScroll 20s linear infinite;
+}
+@keyframes gridScroll { 0%{background-position:0 0} 100%{background-position:40px 40px} }
+
+.login-box {
+  position: relative; z-index: 2;
+  width: 380px;
+  padding: 40px 36px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-glass2);
+  border: 1px solid var(--border-g);
+  box-shadow: 0 0 80px rgba(0,255,136,0.08), 0 0 200px rgba(0,212,255,0.04);
+  backdrop-filter: blur(30px);
+  animation: loginAppear 0.6s cubic-bezier(0.2,0,0,1) both;
+}
+@keyframes loginAppear { from{opacity:0;transform:translateY(24px) scale(0.97)} to{opacity:1;transform:none} }
+
+.login-brand {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.login-brand .logo-text {
+  font-family: 'Orbitron', monospace;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  background: linear-gradient(135deg, var(--green), var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: block;
+  margin-bottom: 6px;
+}
+.login-brand .logo-hex {
+  font-size: 36px;
+  display: block;
+  margin-bottom: 8px;
+  animation: hexSpin 8s linear infinite;
+}
+@keyframes hexSpin { 0%,100%{transform:rotate(0)} 50%{transform:rotate(180deg)} }
+.login-brand .tagline {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.login-field { margin-bottom: 16px; }
+.login-field label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+.login-field input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-g);
+  background: rgba(0,0,0,0.35);
+  color: var(--text-bright);
+  font-size: 13px;
+  font-family: 'Exo 2', sans-serif;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.login-field input:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(0,255,136,0.1);
+}
+
+.login-btn {
+  width: 100%;
+  padding: 13px;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(0,255,136,0.85), rgba(0,212,255,0.85));
+  color: #000d1a;
+  font-family: 'Orbitron', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  transition: all var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+.login-btn::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  opacity: 0; transition: opacity var(--transition);
+}
+.login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,255,136,0.3); }
+.login-btn:hover::after { opacity: 1; }
+.login-btn:active { transform: translateY(0); }
+
+.login-error {
+  text-align: center;
+  font-size: 11px;
+  color: var(--red);
+  margin-top: 10px;
+  min-height: 16px;
+  font-weight: 600;
+}
+.login-hint {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-ghost);
+  margin-top: 14px;
+  letter-spacing: 0.5px;
+}
+.login-hint strong { color: var(--text-dim); }
+
+/* ===================================================================
+   TOP NAVIGATION BAR
+   =================================================================== */
+#topbar {
+  height: 54px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  background: var(--bg-glass2);
+  border-bottom: 1px solid var(--border-g);
+  backdrop-filter: blur(20px);
+  z-index: 100;
+  gap: 12px;
+}
+
+.top-logo {
+  font-family: 'Orbitron', monospace;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--green), var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nav-tabs {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.nav-tab {
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: none;
+  font-family: 'Exo 2', sans-serif;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.nav-tab:hover { border-color: var(--border-g); color: var(--text-mid); background: rgba(0,255,136,0.05); }
+.nav-tab.active { border-color: var(--border-g); background: rgba(0,255,136,0.1); color: var(--green); }
+
+.top-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--border-g);
+  background: rgba(0,255,136,0.04);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--green);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-pill .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: livePulse 1.5s infinite;
+}
+@keyframes livePulse {
+  0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(0,255,136,0.6); }
+  50% { opacity:0.7; box-shadow: 0 0 0 4px rgba(0,255,136,0); }
+}
+.status-pill.cyan { border-color: var(--border-c); background: rgba(0,212,255,0.04); color: var(--cyan); }
+.status-pill.cyan .dot { background: var(--cyan); box-shadow: none; }
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.top-clock {
+  font-family: 'Orbitron', monospace;
+  font-size: 13px;
+  color: var(--cyan);
+  letter-spacing: 1px;
+  min-width: 80px;
+  text-align: right;
+}
+.bell-wrap {
+  position: relative;
+  cursor: pointer;
+  font-size: 17px;
+  padding: 4px;
+}
+.bell-badge {
+  position: absolute;
+  top: -2px; right: -2px;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: var(--red);
+  font-size: 9px;
+  font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+  animation: badgePop 0.3s cubic-bezier(0.2,0,0,1.5) both;
+}
+@keyframes badgePop { from{transform:scale(0)} to{transform:scale(1)} }
+
+.top-btn {
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-c);
+  background: rgba(0,212,255,0.06);
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  font-family: 'Exo 2', sans-serif;
+  text-transform: uppercase;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.top-btn:hover { background: rgba(0,212,255,0.15); }
+.top-btn.danger { border-color: rgba(255,51,85,0.3); color: var(--red); background: rgba(255,51,85,0.06); }
+.top-btn.danger:hover { background: rgba(255,51,85,0.15); }
+
+/* ===================================================================
+   MAIN 3-COLUMN LAYOUT
+   =================================================================== */
+#main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ===================================================================
+   LEFT PANEL
+   =================================================================== */
+#left-panel {
+  width: 242px;
+  flex-shrink: 0;
+  background: var(--bg-glass);
+  border-right: 1px solid var(--border-g);
+  backdrop-filter: blur(20px);
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Panel card */
+.p-card {
+  background: rgba(0,255,136,0.025);
+  border: 1px solid var(--border-g);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.p-card.cyan-card {
+  background: rgba(0,212,255,0.025);
+  border-color: var(--border-c);
+}
+
+.p-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 8px;
+  letter-spacing: 2.5px;
+  color: var(--green);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.p-title::before {
+  content: '';
+  width: 3px; height: 10px;
+  background: var(--green);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.p-title.cyan { color: var(--cyan); }
+.p-title.cyan::before { background: var(--cyan); }
+
+/* SENSOR CARDS */
+.sensor-card {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-w);
+  background: rgba(0,0,0,0.22);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+.sensor-card:last-child { margin-bottom: 0; }
+.sensor-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+.sensor-card:hover { border-color: var(--border-g); background: rgba(0,255,136,0.04); }
+.sensor-card:hover::before { opacity: 1; }
+
+.sc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+.sc-name {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.sc-icon { font-size: 14px; }
+
+.sc-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.sc-unit { font-size: 11px; margin-left: 2px; font-weight: 400; }
+
+.sc-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.07);
+  overflow: hidden;
+}
+.sc-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* Color variants */
+.sc-moisture .sc-value { color: var(--cyan); }
+.sc-moisture .sc-fill { background: linear-gradient(90deg, #0088ff, var(--cyan)); }
+.sc-temp .sc-value { color: #ff8c42; }
+.sc-temp .sc-fill { background: linear-gradient(90deg, #dd4400, #ffaa00); }
+.sc-humidity .sc-value { color: var(--green); }
+.sc-humidity .sc-fill { background: linear-gradient(90deg, var(--green-dim), var(--green)); }
+.sc-water .sc-value { color: #44aaff; }
+.sc-water .sc-fill { background: linear-gradient(90deg, #0055ff, #44aaff); }
+.sc-light .sc-value { color: var(--yellow); }
+.sc-light .sc-fill { background: linear-gradient(90deg, #ff8800, var(--yellow)); }
+.sc-co2 .sc-value { color: var(--purple); }
+.sc-co2 .sc-fill { background: linear-gradient(90deg, #4422cc, var(--purple)); }
+
+/* TOGGLE CONTROLS */
+.ctrl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.035);
+}
+.ctrl-row:last-child { border-bottom: none; padding-bottom: 0; }
+.ctrl-row:first-child { padding-top: 0; }
+
+.ctrl-label {
+  font-size: 11px;
+  color: var(--text-mid);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ctrl-label .ci { font-size: 15px; }
+
+/* Toggle switch */
+.toggle-wrap {
+  position: relative;
+  width: 40px; height: 21px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle-wrap input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.08);
+  border-radius: 11px;
+  border: 1px solid rgba(255,255,255,0.08);
+  transition: all 0.3s;
+}
+.toggle-wrap input:checked + .toggle-track {
+  background: rgba(0,255,136,0.25);
+  border-color: var(--green);
+  box-shadow: 0 0 8px rgba(0,255,136,0.2);
+}
+.toggle-thumb {
+  position: absolute;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  top: 2px; left: 2px;
+  background: #666;
+  transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+.toggle-wrap input:checked ~ .toggle-thumb {
+  left: 21px;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+/* CROP LIST */
+.crop-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.035);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.crop-item:last-child { border-bottom: none; padding-bottom: 0; }
+.crop-item:first-child { padding-top: 0; }
+.crop-item:hover { background: rgba(255,255,255,0.02); border-radius: 6px; padding: 7px 4px; }
+
+.crop-emoji { font-size: 20px; width: 26px; text-align: center; flex-shrink: 0; }
+.crop-meta { flex: 1; min-width: 0; }
+.crop-name { font-size: 11px; font-weight: 700; color: var(--text-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crop-stage { font-size: 9px; color: var(--text-dim); margin-top: 1px; }
+
+.crop-health-wrap { flex-shrink: 0; text-align: right; }
+.crop-health-bar { width: 52px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.07); overflow: hidden; margin-bottom: 2px; }
+.chf { height: 100%; border-radius: 2px; }
+.chf-high { background: linear-gradient(90deg, #00cc55, var(--green)); }
+.chf-mid  { background: linear-gradient(90deg, #cc7700, var(--yellow)); }
+.chf-low  { background: linear-gradient(90deg, #cc2200, #ff5500); }
+.crop-pct { font-family: 'Orbitron', monospace; font-size: 9px; color: var(--text-dim); }
+
+/* GROW TIMELINE */
+.timeline-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.tl-step {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.07);
+  transition: background 0.3s;
+}
+.tl-step.done { background: var(--green); }
+.tl-step.current { background: var(--yellow); animation: tlPulse 1s infinite; }
+@keyframes tlPulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+/* FULLWIDTH BTN */
+.fw-btn {
+  width: 100%;
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-g);
+  background: rgba(0,255,136,0.06);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  font-family: 'Exo 2', sans-serif;
+  text-transform: uppercase;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.fw-btn:hover { background: rgba(0,255,136,0.14); transform: translateY(-1px); }
+.fw-btn.cyan-btn { border-color: var(--border-c); background: rgba(0,212,255,0.06); color: var(--cyan); }
+.fw-btn.cyan-btn:hover { background: rgba(0,212,255,0.14); }
+
+/* ===================================================================
+   CENTER - 3D CANVAS
+   =================================================================== */
+#center-col {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+#farm-canvas {
+  width: 100%; height: 100%;
+  display: block;
+}
+
+/* Canvas overlay UI */
+#canvas-ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+/* Day-night indicator */
+#daytime-hud {
+  position: absolute;
+  top: 10px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--border-g);
+  background: rgba(2,10,20,0.82);
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+  font-family: 'Orbitron', monospace;
+  color: var(--text-mid);
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+#daytime-hud .dh-icon { font-size: 14px; }
+#daytime-hud .dh-time { color: var(--cyan); }
+
+/* View buttons */
+#view-btns {
+  position: absolute;
+  bottom: 14px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 6px;
+  pointer-events: all;
+}
+.view-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border-g);
+  background: rgba(2,12,22,0.82);
+  backdrop-filter: blur(12px);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  font-family: 'Exo 2', sans-serif;
+  transition: all var(--transition);
+}
+.view-btn:hover, .view-btn.active {
+  background: rgba(0,255,136,0.12);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* Minimap */
+#minimap-wrap {
+  position: absolute;
+  bottom: 14px; right: 14px;
+  width: 110px; height: 88px;
+  border: 1px solid var(--border-g);
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(2,10,20,0.7);
+  backdrop-filter: blur(10px);
+}
+#minimap-canvas { width: 100%; height: 100%; display: block; }
+.minimap-label {
+  position: absolute; top: 4px; left: 6px;
+  font-family: 'Orbitron', monospace;
+  font-size: 7px; letter-spacing: 1.5px;
+  color: var(--green); opacity: 0.8;
+}
+
+/* Field labels floating */
+.field-badge {
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-g);
+  background: rgba(2,10,20,0.75);
+  font-size: 9px; font-weight: 700;
+  color: var(--green);
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* Tooltip */
+#tooltip3d {
+  position: absolute;
+  pointer-events: none;
+  z-index: 50;
+  display: none;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--green);
+  background: rgba(1,8,18,0.95);
+  backdrop-filter: blur(20px);
+  min-width: 160px;
+  box-shadow: 0 0 24px rgba(0,255,136,0.15);
+  animation: ttFade 0.15s ease;
+}
+@keyframes ttFade { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+.tt-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  color: var(--green);
+  letter-spacing: 1.5px;
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-g);
+}
+.tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 3px;
+}
+.tt-key { font-size: 10px; color: var(--text-dim); }
+.tt-val { font-size: 10px; font-weight: 700; color: var(--text-bright); }
+.tt-action { font-size: 9px; color: var(--cyan); margin-top: 6px; font-style: italic; }
+
+/* Drone surveillance overlay */
+#drone-overlay {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  display: none;
+}
+#drone-overlay.active { display: block; }
+.drone-border { position: absolute; inset: 0; border: 2px solid rgba(255,107,53,0.35); }
+.drone-corner {
+  position: absolute;
+  width: 22px; height: 22px;
+  border-color: var(--orange);
+  border-style: solid;
+}
+.dc-tl { top:8px;left:8px; border-width:2px 0 0 2px; }
+.dc-tr { top:8px;right:8px; border-width:2px 2px 0 0; }
+.dc-bl { bottom:8px;left:8px; border-width:0 0 2px 2px; }
+.dc-br { bottom:8px;right:8px; border-width:0 2px 2px 0; }
+.drone-hud-label {
+  position: absolute; top:16px; left:50%; transform:translateX(-50%);
+  font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px;
+  color:var(--orange); background:rgba(2,10,20,0.72); padding:4px 16px; border-radius:4px;
+}
+.drone-crosshair {
+  position:absolute; top:50%;left:50%; transform:translate(-50%,-50%);
+  width:44px; height:44px; animation:crossSpin 4s linear infinite;
+}
+@keyframes crossSpin { to{transform:translate(-50%,-50%) rotate(45deg)} }
+.drone-crosshair::before,.drone-crosshair::after {
+  content:''; position:absolute; background:rgba(255,107,53,0.65);
+}
+.drone-crosshair::before { width:100%; height:1px; top:50%; left:0; }
+.drone-crosshair::after  { width:1px; height:100%; top:0; left:50%; }
+.drone-scanline {
+  position:absolute; inset:0;
+  background:repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,107,53,0.025) 3px, rgba(255,107,53,0.025) 4px);
+  animation: scanMove 3s linear infinite;
+}
+@keyframes scanMove { from{background-position:0 0} to{background-position:0 40px} }
+
+/* Irrigation active indicator */
+#irr-active {
+  position:absolute; top:10px; right:14px;
+  padding:5px 12px; border-radius:20px;
+  border:1px solid rgba(0,212,255,0.5);
+  background:rgba(0,212,255,0.1);
+  font-size:9px; font-weight:700; letter-spacing:1.5px;
+  color:var(--cyan); font-family:'Orbitron',monospace;
+  display:none; animation:irrBlink 1s infinite;
+}
+#irr-active.visible { display:block; }
+@keyframes irrBlink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+/* Rain overlay */
+#rain-overlay {
+  position:absolute; inset:0; pointer-events:none;
+  display:none;
+  background:repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 2px,
+    rgba(100,160,220,0.015) 2px,
+    rgba(100,160,220,0.015) 3px
+  );
+}
+#rain-overlay.active { display:block; }
+
+/* ===================================================================
+   RIGHT PANEL
+   =================================================================== */
+#right-panel {
+  width: 258px;
+  flex-shrink: 0;
+  background: var(--bg-glass);
+  border-left: 1px solid var(--border-c);
+  backdrop-filter: blur(20px);
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* WEATHER WIDGET */
+.wx-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.wx-icon { font-size: 42px; line-height: 1; }
+.wx-temp-wrap {}
+.wx-temp {
+  font-family: 'Orbitron', monospace;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--cyan);
+  line-height: 1;
+}
+.wx-desc { font-size: 10px; color: var(--text-dim); margin-top: 3px; letter-spacing: 0.5px; }
+
+.wx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.wx-cell {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(0,0,0,0.2);
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.wx-cell-label { font-size: 8px; color: var(--text-ghost); text-transform: uppercase; letter-spacing: 1px; }
+.wx-cell-val { font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; color: var(--text-mid); margin-top: 2px; }
+
+.wx-forecast {
+  display: flex;
+  justify-content: space-between;
+}
+.wx-day {
+  text-align: center;
+  font-size: 9px;
+  color: var(--text-dim);
+}
+.wx-day .wdi { font-size: 18px; display: block; margin: 3px 0; }
+.wx-day .wdt {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  color: var(--text-mid);
+}
+
+/* LIVE CHART */
+.chart-container { position: relative; height: 105px; }
+.chart-container canvas { max-height: 105px !important; }
+
+/* AI CARDS */
+.ai-panel-card {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-c);
+  background: rgba(0,212,255,0.04);
+  margin-bottom: 7px;
+}
+.ai-panel-card:last-child { margin-bottom: 0; }
+.ai-card-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-card-icon { font-size: 14px; }
+.ai-score {
+  font-family: 'Orbitron', monospace;
+  font-size: 24px;
+  font-weight: 900;
+  text-align: center;
+  margin: 5px 0;
+}
+.ai-score.good { color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.4); }
+.ai-score.warn { color: var(--yellow); text-shadow: 0 0 12px rgba(255,204,0,0.4); }
+.ai-score.bad  { color: var(--red); text-shadow: 0 0 12px rgba(255,51,85,0.4); }
+.ai-body { font-size: 10px; color: var(--text-dim); line-height: 1.55; }
+.ai-rec-tag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(0,212,255,0.1);
+  border: 1px solid rgba(0,212,255,0.2);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: 0.5px;
+}
+
+/* ALERTS */
+.alert-item {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border-left: 3px solid;
+  margin-bottom: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  animation: alertSlide 0.3s ease both;
+}
+@keyframes alertSlide { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:none} }
+.alert-item:last-child { margin-bottom: 0; }
+.alert-danger { border-color: var(--red); background: rgba(255,51,85,0.07); color: #ff8899; }
+.alert-warn   { border-color: var(--yellow); background: rgba(255,204,0,0.07); color: #ffe066; }
+.alert-info   { border-color: var(--cyan); background: rgba(0,212,255,0.07); color: #66ccff; }
+.alert-success{ border-color: var(--green); background: rgba(0,255,136,0.07); color: #66ffaa; }
+.alert-time   { font-size: 8px; opacity: 0.65; margin-top: 2px; font-family: 'Orbitron', monospace; letter-spacing: 0.5px; }
+
+/* IRRIGATION LOG */
+.irr-log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  font-size: 10px;
+}
+.irr-log-row:last-child { border-bottom: none; }
+.irr-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.irr-dot-on  { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
+.irr-dot-off { background: var(--text-ghost); }
+.irr-text { flex: 1; color: var(--text-mid); }
+.irr-ts { color: var(--text-ghost); font-family: 'Orbitron', monospace; font-size: 8px; letter-spacing: 0.5px; }
+
+/* WATER USAGE CHART */
+.water-chart-wrap { height: 80px; position: relative; }
+.water-chart-wrap canvas { max-height: 80px !important; }
+
+/* ===================================================================
+   BOTTOM ANALYTICS BAR
+   =================================================================== */
+#bottom-bar {
+  height: 132px;
+  flex-shrink: 0;
+  background: var(--bg-glass2);
+  border-top: 1px solid var(--border-g);
+  backdrop-filter: blur(20px);
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.bm {
+  flex: 1;
+  padding: 12px 14px;
+  border-right: 1px solid rgba(255,255,255,0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+.bm:last-child { border-right: none; }
+
+.bm-label {
+  font-size: 8px;
+  color: var(--text-ghost);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.bm-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-bright);
+  line-height: 1;
+}
+.bm-value .bm-unit { font-size: 11px; font-weight: 400; color: var(--text-dim); margin-left: 1px; }
+.bm-sub { font-size: 9px; color: var(--text-ghost); }
+.bm-change { font-size: 10px; font-weight: 700; }
+.bm-up  { color: var(--green); }
+.bm-dn  { color: var(--red); }
+.bm-neutral { color: var(--text-dim); }
+
+.sparkline-wrap { height: 38px; position: relative; }
+.sparkline-wrap canvas { max-height: 38px !important; }
+
+.chart-wrap-wide { height: 96px; position: relative; margin-top: 4px; }
+.chart-wrap-wide canvas { max-height: 96px !important; }
+
+/* ===================================================================
+   HEATMAP OVERLAY
+   =================================================================== */
+#heatmap-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: rgba(1,8,18,0.94);
+  backdrop-filter: blur(20px);
+  animation: hmFade 0.25s ease;
+}
+@keyframes hmFade { from{opacity:0} to{opacity:1} }
+#heatmap-overlay.visible { display: flex; }
+
+.hm-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 12px;
+  color: var(--green);
+  letter-spacing: 3px;
+  margin-bottom: 18px;
+}
+.hm-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.hm-grad {
+  width: 120px; height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ff2200, #ff8800, #ffcc00, #88cc00, #00ff88);
+}
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  width: 360px;
+}
+.hm-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  cursor: default;
+  position: relative;
+  transition: transform 0.15s;
+}
+.hm-cell:hover { transform: scale(1.15); z-index: 2; }
+
+.hm-close {
+  margin-top: 18px;
+  padding: 8px 24px;
+  border-radius: 8px;
+  border: 1px solid var(--border-g);
+  background: rgba(0,255,136,0.08);
+  color: var(--green);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  font-family: 'Exo 2', sans-serif;
+  transition: all var(--transition);
+}
+.hm-close:hover { background: rgba(0,255,136,0.16); }
+
+/* ===================================================================
+   ANALYTICS PANEL (shown when tab clicked)
+   =================================================================== */
+#analytics-panel {
+  position: absolute; inset: 0; z-index: 25;
+  background: rgba(1,8,18,0.97);
+  backdrop-filter: blur(20px);
+  display: none;
+  padding: 20px;
+  overflow-y: auto;
+  animation: apFade 0.3s ease;
+}
+#analytics-panel.visible { display: block; }
+@keyframes apFade { from{opacity:0} to{opacity:1} }
+
+.ap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ap-card {
+  background: rgba(0,255,136,0.03);
+  border: 1px solid var(--border-g);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.ap-card h3 {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  color: var(--green);
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+.ap-chart-wrap { height: 130px; position: relative; }
+.ap-chart-wrap canvas { max-height: 130px !important; }
+.ap-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ap-stat { padding: 10px; border-radius: 7px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-w); }
+.ap-stat-lbl { font-size: 8px; color: var(--text-ghost); text-transform: uppercase; letter-spacing: 1px; }
+.ap-stat-val { font-family: 'Orbitron', monospace; font-size: 18px; font-weight: 700; color: var(--text-mid); margin-top: 3px; }
+.ap-close {
+  position: absolute; top: 16px; right: 16px;
+  padding: 6px 16px; border-radius: 7px;
+  border: 1px solid rgba(255,51,85,0.3);
+  background: rgba(255,51,85,0.08);
+  color: var(--red); cursor: pointer;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 1px; font-family: 'Exo 2', sans-serif;
+  transition: all var(--transition);
+}
+.ap-close:hover { background: rgba(255,51,85,0.18); }
+
+/* ===================================================================
+   AI ENGINE PANEL
+   =================================================================== */
+#ai-panel {
+  position: absolute; inset: 0; z-index: 25;
+  background: rgba(1,8,18,0.97);
+  backdrop-filter: blur(20px);
+  display: none;
+  padding: 20px;
+  overflow-y: auto;
+  animation: apFade 0.3s ease;
+}
+#ai-panel.visible { display: block; }
+
+.ai-full-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ai-full-card {
+  background: rgba(0,212,255,0.03);
+  border: 1px solid var(--border-c);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.ai-full-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px; letter-spacing: 2px;
+  color: var(--cyan); margin-bottom: 10px;
+  text-transform: uppercase;
+}
+.ai-big-score {
+  font-family: 'Orbitron', monospace;
+  font-size: 52px; font-weight: 900;
+  text-align: center; line-height: 1;
+  margin: 10px 0;
+}
+.ai-meter {
+  height: 8px; border-radius: 4px;
+  background: rgba(255,255,255,0.07);
+  overflow: hidden; margin: 8px 0;
+}
+.ai-meter-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+
+.reco-list { list-style: none; }
+.reco-list li {
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 10px; color: var(--text-mid);
+  display: flex; align-items: flex-start; gap: 7px; line-height: 1.45;
+}
+.reco-list li:last-child { border-bottom: none; }
+.reco-list li::before { content: '▸'; color: var(--cyan); flex-shrink: 0; margin-top: 1px; }
+
+/* ===================================================================
+   LOGS PANEL
+   =================================================================== */
+#logs-panel {
+  position: absolute; inset: 0; z-index: 25;
+  background: rgba(1,8,18,0.97);
+  backdrop-filter: blur(20px);
+  display: none;
+  padding: 20px;
+  overflow-y: auto;
+  animation: apFade 0.3s ease;
+}
+#logs-panel.visible { display: block; }
+
+.log-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.log-table th {
+  font-family: 'Orbitron', monospace;
+  font-size: 8px; letter-spacing: 1.5px;
+  color: var(--text-ghost); text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-g);
+  text-transform: uppercase;
+}
+.log-table td { padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-mid); vertical-align: middle; }
+.log-table tr:hover td { background: rgba(255,255,255,0.02); }
+.log-badge {
+  padding: 2px 8px; border-radius: 4px; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.5px; display: inline-block;
+}
+.lb-info    { background: rgba(0,212,255,0.12); color: var(--cyan); border: 1px solid rgba(0,212,255,0.25); }
+.lb-success { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.25); }
+.lb-warn    { background: rgba(255,204,0,0.1); color: var(--yellow); border: 1px solid rgba(255,204,0,0.25); }
+.lb-danger  { background: rgba(255,51,85,0.1); color: var(--red); border: 1px solid rgba(255,51,85,0.25); }
+
+/* ===================================================================
+   TOAST NOTIFICATIONS
+   =================================================================== */
+#toast-root {
+  position: fixed;
+  top: 64px; right: 14px;
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid;
+  backdrop-filter: blur(20px);
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 230px;
+  max-width: 300px;
+  line-height: 1.45;
+  animation: toastIn 0.3s cubic-bezier(0.2,0,0,1) both,
+             toastOut 0.3s ease 3.7s both;
+  pointer-events: none;
+}
+@keyframes toastIn  { from{opacity:0;transform:translateX(16px)} to{opacity:1;transform:none} }
+@keyframes toastOut { from{opacity:1} to{opacity:0} }
+.toast-success { background:rgba(0,255,136,0.1); border-color:rgba(0,255,136,0.4); color:var(--green); }
+.toast-warn    { background:rgba(255,204,0,0.1); border-color:rgba(255,204,0,0.4); color:var(--yellow); }
+.toast-danger  { background:rgba(255,51,85,0.1); border-color:rgba(255,51,85,0.4); color:var(--red); }
+.toast-info    { background:rgba(0,212,255,0.1); border-color:rgba(0,212,255,0.4); color:var(--cyan); }
+
+/* ===================================================================
+   SOUND INDICATOR
+   =================================================================== */
+#sound-indicator {
+  position: fixed;
+  bottom: 148px; right: 14px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border-g);
+  background: var(--bg-glass2);
+  backdrop-filter: blur(12px);
+  font-size: 10px;
+  color: var(--green);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+#sound-indicator:hover { background: rgba(0,255,136,0.1); }
+.sound-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.sb {
+  width: 3px;
+  background: var(--green);
+  border-radius: 2px;
+  animation: sbAnim 0.8s ease infinite;
+}
+.sb:nth-child(1) { height:40%; animation-delay:0s; }
+.sb:nth-child(2) { height:80%; animation-delay:0.15s; }
+.sb:nth-child(3) { height:60%; animation-delay:0.3s; }
+.sb:nth-child(4) { height:100%; animation-delay:0.1s; }
+.sb:nth-child(5) { height:50%; animation-delay:0.25s; }
+@keyframes sbAnim { 0%,100%{transform:scaleY(0.4)} 50%{transform:scaleY(1)} }
+#sound-indicator.muted .sb { animation: none; transform: scaleY(0.2); opacity: 0.4; }
+
+/* ===================================================================
+   RESPONSIVE
+   =================================================================== */
+@media(max-width:1100px) {
+  #left-panel  { width: 210px; }
+  #right-panel { width: 220px; }
+}
+@media(max-width:900px) {
+  #left-panel, #right-panel { display: none; }
+  .nav-tab { padding: 5px 9px; font-size: 10px; }
+  .top-status { display: none; }
+}
+@media(max-width:640px) {
+  #bottom-bar { height: auto; flex-wrap: wrap; }
+  .bm { min-width: 50%; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .top-logo { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     LOGIN SCREEN
+     ============================================================ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-brand">
+      <span class="logo-hex">⬡</span>
+      <span class="logo-text">AGROSENSE</span>
+      <span class="tagline">Smart Agriculture Management System v4.2</span>
+    </div>
+    <div class="login-field">
+      <label>Username / Email</label>
+      <input type="text" id="l-user" placeholder="farmer@agro.com" value="farmer@agro.com" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label>Access Code</label>
+      <input type="password" id="l-pass" placeholder="••••••••" value="farm2024" autocomplete="current-password">
+    </div>
+    <button class="login-btn" onclick="doLogin()">ACCESS DASHBOARD</button>
+    <div class="login-error" id="l-err"></div>
+    <div class="login-hint">Demo credentials: <strong>farmer@agro.com</strong> / <strong>farm2024</strong></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     TOAST CONTAINER
+     ============================================================ -->
+<div id="toast-root"></div>
+
+<!-- ============================================================
+     SOUND INDICATOR
+     ============================================================ -->
+<div id="sound-indicator" onclick="toggleSound()">
+  <div class="sound-bars">
+    <div class="sb"></div><div class="sb"></div>
+    <div class="sb"></div><div class="sb"></div><div class="sb"></div>
+  </div>
+  <span id="sound-label">SOUND ON</span>
+</div>
+
+<!-- ============================================================
+     MAIN APP
+     ============================================================ -->
+<div id="app" style="display:none">
+
+  <!-- TOP NAV BAR -->
+  <div id="topbar">
+    <div class="top-logo">⬡ AGROSENSE 3D</div>
+
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showTab(this,'dashboard')">Dashboard</button>
+      <button class="nav-tab" onclick="showTab(this,'analytics')">Analytics</button>
+      <button class="nav-tab" onclick="showTab(this,'ai')">AI Engine</button>
+      <button class="nav-tab" onclick="showTab(this,'logs')">System Logs</button>
+    </div>
+
+    <div class="top-status">
+      <div class="status-pill"><div class="dot"></div>LIVE TELEMETRY</div>
+      <div class="status-pill cyan"><div class="dot"></div>6 SENSORS ONLINE</div>
+    </div>
+
+    <div class="top-right">
+      <div class="top-clock" id="clock">--:--:--</div>
+      <div class="bell-wrap" onclick="onBellClick()" title="View alerts">
+        🔔<div class="bell-badge" id="bell-badge">3</div>
+      </div>
+      <button class="top-btn" onclick="toggleDayNight()">🌙 NIGHT</button>
+      <button class="top-btn danger" onclick="doLogout()">⏻ LOGOUT</button>
+    </div>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div id="main-layout">
+
+    <!-- ======================================================
+         LEFT PANEL
+         ====================================================== -->
+    <div id="left-panel">
+
+      <!-- IoT SENSORS -->
+      <div class="p-card">
+        <div class="p-title">IoT Sensor Array</div>
+
+        <div class="sensor-card sc-moisture" onclick="sensorClick('moisture')">
+          <div class="sc-header">
+            <span class="sc-name">Soil Moisture</span>
+            <span class="sc-icon">💧</span>
+          </div>
+          <div class="sc-value" id="sv-moisture">62<span class="sc-unit">%</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-moisture" style="width:62%"></div></div>
+        </div>
+
+        <div class="sensor-card sc-temp" onclick="sensorClick('temp')">
+          <div class="sc-header">
+            <span class="sc-name">Temperature</span>
+            <span class="sc-icon">🌡</span>
+          </div>
+          <div class="sc-value" id="sv-temp">28<span class="sc-unit">°C</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-temp" style="width:56%"></div></div>
+        </div>
+
+        <div class="sensor-card sc-humidity" onclick="sensorClick('humidity')">
+          <div class="sc-header">
+            <span class="sc-name">Humidity</span>
+            <span class="sc-icon">🌫</span>
+          </div>
+          <div class="sc-value" id="sv-humidity">71<span class="sc-unit">%</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-humidity" style="width:71%"></div></div>
+        </div>
+
+        <div class="sensor-card sc-water" onclick="sensorClick('water')">
+          <div class="sc-header">
+            <span class="sc-name">Water Tank</span>
+            <span class="sc-icon">🪣</span>
+          </div>
+          <div class="sc-value" id="sv-water">78<span class="sc-unit">%</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-water" style="width:78%"></div></div>
+        </div>
+
+        <div class="sensor-card sc-light" onclick="sensorClick('light')">
+          <div class="sc-header">
+            <span class="sc-name">Light (PAR)</span>
+            <span class="sc-icon">☀</span>
+          </div>
+          <div class="sc-value" id="sv-light">840<span class="sc-unit">μmol</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-light" style="width:70%"></div></div>
+        </div>
+
+        <div class="sensor-card sc-co2" onclick="sensorClick('co2')">
+          <div class="sc-header">
+            <span class="sc-name">CO₂ Level</span>
+            <span class="sc-icon">🌱</span>
+          </div>
+          <div class="sc-value" id="sv-co2">412<span class="sc-unit">ppm</span></div>
+          <div class="sc-bar"><div class="sc-fill" id="sf-co2" style="width:41%"></div></div>
+        </div>
+      </div>
+
+      <!-- FIELD CONTROLS -->
+      <div class="p-card">
+        <div class="p-title">Field Controls</div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">💧</span> Irrigation System</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-irr" onchange="ctrlChange('irrigation',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">🚁</span> Drone Patrol</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-drone" onchange="ctrlChange('drone',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">🚜</span> Auto Tractor</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-tractor" checked onchange="ctrlChange('tractor',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">🌧</span> Rain Simulation</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-rain" onchange="ctrlChange('rain',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">🤖</span> AI Automation</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-ai" checked onchange="ctrlChange('ai',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label"><span class="ci">💡</span> Field Lighting</span>
+          <label class="toggle-wrap">
+            <input type="checkbox" id="ctrl-lights" onchange="ctrlChange('lights',this)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- CROP STATUS -->
+      <div class="p-card">
+        <div class="p-title">Crop Health Monitor</div>
+
+        <div class="crop-item" onclick="cropClick('Corn','Field A',88,'Tasseling','3/4')">
+          <span class="crop-emoji">🌽</span>
+          <div class="crop-meta">
+            <div class="crop-name">Corn — Field A</div>
+            <div class="crop-stage">Tasseling · Day 68 of 90</div>
+            <div class="timeline-bar">
+              <div class="tl-step done"></div><div class="tl-step done"></div>
+              <div class="tl-step current"></div><div class="tl-step"></div>
+            </div>
+          </div>
+          <div class="crop-health-wrap">
+            <div class="crop-health-bar"><div class="chf chf-high" style="width:88%"></div></div>
+            <div class="crop-pct">88%</div>
+          </div>
+        </div>
+
+        <div class="crop-item" onclick="cropClick('Wheat','Field B',92,'Ripening','4/4')">
+          <span class="crop-emoji">🌾</span>
+          <div class="crop-meta">
+            <div class="crop-name">Wheat — Field B</div>
+            <div class="crop-stage">Ripening · Day 110 of 120</div>
+            <div class="timeline-bar">
+              <div class="tl-step done"></div><div class="tl-step done"></div>
+              <div class="tl-step done"></div><div class="tl-step current"></div>
+            </div>
+          </div>
+          <div class="crop-health-wrap">
+            <div class="crop-health-bar"><div class="chf chf-high" style="width:92%"></div></div>
+            <div class="crop-pct">92%</div>
+          </div>
+        </div>
+
+        <div class="crop-item" onclick="cropClick('Tomato','Field C',61,'Fruiting','3/4')">
+          <span class="crop-emoji">🍅</span>
+          <div class="crop-meta">
+            <div class="crop-name">Tomato — Field C</div>
+            <div class="crop-stage">Fruiting · Day 52 of 80</div>
+            <div class="timeline-bar">
+              <div class="tl-step done"></div><div class="tl-step done"></div>
+              <div class="tl-step current"></div><div class="tl-step"></div>
+            </div>
+          </div>
+          <div class="crop-health-wrap">
+            <div class="crop-health-bar"><div class="chf chf-mid" style="width:61%"></div></div>
+            <div class="crop-pct">61%</div>
+          </div>
+        </div>
+
+        <div class="crop-item" onclick="cropClick('Lettuce','Field D',34,'Seedling','1/4')">
+          <span class="crop-emoji">🥬</span>
+          <div class="crop-meta">
+            <div class="crop-name">Lettuce — Field D</div>
+            <div class="crop-stage">Seedling · Day 8 of 45</div>
+            <div class="timeline-bar">
+              <div class="tl-step current"></div><div class="tl-step"></div>
+              <div class="tl-step"></div><div class="tl-step"></div>
+            </div>
+          </div>
+          <div class="crop-health-wrap">
+            <div class="crop-health-bar"><div class="chf chf-low" style="width:34%"></div></div>
+            <div class="crop-pct">34%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUICK ACTIONS -->
+      <button class="fw-btn" onclick="showHeatmap()">🗺 Soil Moisture Heatmap</button>
+      <button class="fw-btn cyan-btn" onclick="runAIAnalysis()">🤖 Run AI Analysis Now</button>
+      <button class="fw-btn" onclick="emergencyStop()">🛑 Emergency Stop All</button>
+    </div>
+
+    <!-- ======================================================
+         CENTER — 3D CANVAS
+         ====================================================== -->
+    <div id="center-col">
+      <canvas id="farm-canvas"></canvas>
+
+      <!-- Canvas UI overlays -->
+      <div id="canvas-ui">
+
+        <!-- Day/Night HUD -->
+        <div id="daytime-hud">
+          <span class="dh-icon" id="dh-icon">☀</span>
+          <span id="dh-label" class="dh-time">Day — 14:30</span>
+        </div>
+
+        <!-- Irrigation active -->
+        <div id="irr-active">💧 IRRIGATING</div>
+
+        <!-- Drone overlay -->
+        <div id="drone-overlay">
+          <div class="drone-scanline"></div>
+          <div class="drone-border"></div>
+          <div class="drone-corner dc-tl"></div>
+          <div class="drone-corner dc-tr"></div>
+          <div class="drone-corner dc-bl"></div>
+          <div class="drone-corner dc-br"></div>
+          <div class="drone-hud-label">◉ DRONE SURVEILLANCE FEED — LIVE</div>
+          <div class="drone-crosshair"></div>
+        </div>
+
+        <!-- Rain overlay -->
+        <div id="rain-overlay"></div>
+
+        <!-- View buttons -->
+        <div id="view-btns">
+          <button class="view-btn active" onclick="setCamera('overview',this)">Overview</button>
+          <button class="view-btn" onclick="setCamera('top',this)">Top View</button>
+          <button class="view-btn" onclick="setCamera('close',this)">Field View</button>
+          <button class="view-btn" onclick="setCamera('drone',this)">Drone Cam</button>
+          <button class="view-btn" onclick="showHeatmap()">Heatmap</button>
+        </div>
+
+        <!-- Minimap -->
+        <div id="minimap-wrap">
+          <canvas id="minimap-canvas" width="110" height="88"></canvas>
+          <div class="minimap-label">MINIMAP</div>
+        </div>
+
+        <!-- 3D Tooltip -->
+        <div id="tooltip3d"></div>
+
+        <!-- Heatmap overlay (inside center-col) -->
+        <div id="heatmap-overlay">
+          <div class="hm-title">SOIL MOISTURE HEATMAP — ALL FIELDS</div>
+          <div class="hm-grid" id="hm-grid"></div>
+          <div class="hm-legend">
+            <span>Dry</span>
+            <div class="hm-grad"></div>
+            <span>Moist</span>
+          </div>
+          <button class="hm-close" onclick="hideHeatmap()">× CLOSE</button>
+        </div>
+
+        <!-- Analytics Panel -->
+        <div id="analytics-panel">
+          <button class="ap-close" onclick="closePanel('analytics')">× CLOSE</button>
+          <h2 style="font-family:'Orbitron',monospace;font-size:14px;color:var(--green);letter-spacing:3px;margin-bottom:16px">FARM ANALYTICS — 30 DAY OVERVIEW</h2>
+          <div class="ap-grid">
+            <div class="ap-card">
+              <h3>Water Usage (30 days)</h3>
+              <div class="ap-chart-wrap"><canvas id="ap-chart-water"></canvas></div>
+            </div>
+            <div class="ap-card">
+              <h3>Crop Health Trend</h3>
+              <div class="ap-chart-wrap"><canvas id="ap-chart-health"></canvas></div>
+            </div>
+            <div class="ap-card">
+              <h3>Sensor Readings (7 day)</h3>
+              <div class="ap-chart-wrap"><canvas id="ap-chart-sensor"></canvas></div>
+            </div>
+          </div>
+          <div class="ap-grid">
+            <div class="ap-card" style="grid-column:span 2">
+              <h3>Irrigation Events (30 days)</h3>
+              <div class="ap-chart-wrap" style="height:110px"><canvas id="ap-chart-irr"></canvas></div>
+            </div>
+            <div class="ap-card">
+              <h3>Field Performance Stats</h3>
+              <div class="ap-stat-grid">
+                <div class="ap-stat"><div class="ap-stat-lbl">Total Water</div><div class="ap-stat-val">124<span style="font-size:11px">kL</span></div></div>
+                <div class="ap-stat"><div class="ap-stat-lbl">Avg Health</div><div class="ap-stat-val">69<span style="font-size:11px">%</span></div></div>
+                <div class="ap-stat"><div class="ap-stat-lbl">Drone Hours</div><div class="ap-stat-val">48h</div></div>
+                <div class="ap-stat"><div class="ap-stat-lbl">AI Saves</div><div class="ap-stat-val">14</div></div>
+                <div class="ap-stat"><div class="ap-stat-lbl">Irr Events</div><div class="ap-stat-val">87</div></div>
+                <div class="ap-stat"><div class="ap-stat-lbl">Efficiency</div><div class="ap-stat-val">91<span style="font-size:11px">%</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Panel -->
+        <div id="ai-panel">
+          <button class="ap-close" onclick="closePanel('ai')">× CLOSE</button>
+          <h2 style="font-family:'Orbitron',monospace;font-size:14px;color:var(--cyan);letter-spacing:3px;margin-bottom:16px">AI ENGINE — SMART RECOMMENDATIONS</h2>
+          <div class="ai-full-grid">
+            <div class="ai-full-card">
+              <div class="ai-full-title">🦠 Disease Risk Assessment</div>
+              <div class="ai-big-score good" id="ai-disease-score">LOW</div>
+              <div class="ai-meter"><div class="ai-meter-fill" style="width:18%;background:linear-gradient(90deg,var(--green-dim),var(--green))"></div></div>
+              <div class="ai-body" style="font-size:11px;color:var(--text-mid);margin-top:8px">
+                Current humidity and temperature conditions create minimal fungal risk. Field C tomatoes showing early signs — monitoring advised. Blight probability: 18%.
+              </div>
+              <div class="reco-list" style="margin-top:10px">
+                <ul class="reco-list">
+                  <li>Apply copper-based fungicide to Field C as preventive measure</li>
+                  <li>Increase drone scan frequency for Field C to 2× daily</li>
+                  <li>Maintain current irrigation schedule for Fields A, B, D</li>
+                </ul>
+              </div>
+            </div>
+            <div class="ai-full-card">
+              <div class="ai-full-title">🧪 Smart Fertilizer Plan</div>
+              <div class="ai-big-score warn" id="ai-fert-score">NPK</div>
+              <div class="reco-list" style="margin-top:8px">
+                <ul class="reco-list">
+                  <li>Field A (Corn): N=120, P=60, K=80 kg/ha — Apply now</li>
+                  <li>Field B (Wheat): N=15-30 kg/ha — Nitrogen slightly deficient based on canopy analysis</li>
+                  <li>Field C (Tomato): Calcium supplement 10 kg/ha to prevent blossom-end rot</li>
+                  <li>Field D (Lettuce): Light fertilizer only — seedling phase. N=20 kg/ha</li>
+                  <li>Next soil test recommended in 14 days</li>
+                </ul>
+              </div>
+            </div>
+            <div class="ai-full-card">
+              <div class="ai-full-title">💧 Water Forecast & Optimization</div>
+              <div class="ai-big-score good" id="ai-water-score">91%</div>
+              <div class="ai-body" style="font-size:10px;color:var(--text-dim);text-align:center;margin-bottom:8px">Irrigation efficiency rating</div>
+              <div class="reco-list">
+                <ul class="reco-list">
+                  <li>Next 48hr water requirement: ~3,200L across all fields</li>
+                  <li>Wednesday rain forecast (-800L savings if ≥8mm falls)</li>
+                  <li>Optimal irrigation window: 06:00–08:00 (low evaporation)</li>
+                  <li>Field D urgently needs 400L — lettuces showing stress</li>
+                  <li>Tank refill recommended in 3 days</li>
+                </ul>
+              </div>
+            </div>
+            <div class="ai-full-card">
+              <div class="ai-full-title">🌱 Yield Prediction Model</div>
+              <div class="reco-list" style="margin-top:8px">
+                <ul class="reco-list">
+                  <li>Corn (Field A): Projected 8.2 t/ha — above regional avg (+12%)</li>
+                  <li>Wheat (Field B): Projected 5.8 t/ha — excellent conditions</li>
+                  <li>Tomato (Field C): Projected 32 t/ha — monitor closely</li>
+                  <li>Lettuce (Field D): Projected 18 t/ha if moisture corrected now</li>
+                </ul>
+              </div>
+            </div>
+            <div class="ai-full-card">
+              <div class="ai-full-title">🤖 Automation Log (Today)</div>
+              <div class="reco-list" style="margin-top:8px">
+                <ul class="reco-list">
+                  <li>06:32 — Auto-irrigation triggered (moisture 32%)</li>
+                  <li>09:15 — Auto-irrigation stopped (moisture 68%)</li>
+                  <li>11:44 — Drone patrol completed — no anomalies</li>
+                  <li>13:20 — Tractor path replanned around Field B</li>
+                  <li>14:05 — Fertilizer alert sent (Field B nitrogen)</li>
+                </ul>
+              </div>
+            </div>
+            <div class="ai-full-card">
+              <div class="ai-full-title">📊 Carbon Footprint</div>
+              <div class="ai-big-score good">-12%</div>
+              <div class="ai-body" style="font-size:10px;color:var(--text-dim);text-align:center;margin-bottom:8px">vs. conventional farming</div>
+              <div class="reco-list">
+                <ul class="reco-list">
+                  <li>Smart irrigation saved 18% water vs manual</li>
+                  <li>Drone monitoring reduced chemical use by 23%</li>
+                  <li>Autonomous tractor cut fuel use by 9%</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs Panel -->
+        <div id="logs-panel">
+          <button class="ap-close" onclick="closePanel('logs')">× CLOSE</button>
+          <h2 style="font-family:'Orbitron',monospace;font-size:14px;color:var(--cyan);letter-spacing:3px;margin-bottom:16px">SYSTEM LOGS — LAST 24 HOURS</h2>
+          <table class="log-table" id="log-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>System</th>
+                <th>Event</th>
+                <th>Status</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ======================================================
+         RIGHT PANEL
+         ====================================================== -->
+    <div id="right-panel">
+
+      <!-- WEATHER STATION -->
+      <div class="p-card cyan-card">
+        <div class="p-title cyan">Weather Station</div>
+        <div class="wx-main">
+          <div class="wx-icon" id="wx-icon">☀️</div>
+          <div class="wx-temp-wrap">
+            <div class="wx-temp" id="wx-temp">28°C</div>
+            <div class="wx-desc" id="wx-desc">Partly Cloudy · Favorable</div>
+          </div>
+        </div>
+        <div class="wx-grid">
+          <div class="wx-cell"><div class="wx-cell-label">Wind Speed</div><div class="wx-cell-val" id="wx-wind">12 km/h</div></div>
+          <div class="wx-cell"><div class="wx-cell-label">UV Index</div><div class="wx-cell-val" id="wx-uv">6.2</div></div>
+          <div class="wx-cell"><div class="wx-cell-label">Rain Prob</div><div class="wx-cell-val" id="wx-rain">18%</div></div>
+          <div class="wx-cell"><div class="wx-cell-label">Pressure</div><div class="wx-cell-val">1013 hPa</div></div>
+        </div>
+        <div class="wx-forecast">
+          <div class="wx-day"><span class="wdi">☀️</span>Mon<span class="wdt">29°</span></div>
+          <div class="wx-day"><span class="wdi">⛅</span>Tue<span class="wdt">26°</span></div>
+          <div class="wx-day"><span class="wdi">🌧</span>Wed<span class="wdt">22°</span></div>
+          <div class="wx-day"><span class="wdi">🌤</span>Thu<span class="wdt">25°</span></div>
+          <div class="wx-day"><span class="wdi">☀️</span>Fri<span class="wdt">30°</span></div>
+        </div>
+      </div>
+
+      <!-- LIVE SENSOR CHART -->
+      <div class="p-card">
+        <div class="p-title">Live Sensor Feed</div>
+        <div class="chart-container"><canvas id="live-chart"></canvas></div>
+      </div>
+
+      <!-- AI MINI CARDS -->
+      <div class="p-card cyan-card">
+        <div class="p-title cyan">AI Insights</div>
+
+        <div class="ai-panel-card">
+          <div class="ai-card-title"><span class="ai-card-icon">🦠</span>Disease Risk</div>
+          <div class="ai-score good" id="ai-mini-disease">LOW</div>
+          <div class="ai-body">Fungal risk minimal. Monitor Field C tomatoes for early blight symptoms closely.</div>
+        </div>
+
+        <div class="ai-panel-card">
+          <div class="ai-card-title"><span class="ai-card-icon">🧪</span>Fertilizer Rec</div>
+          <div class="ai-body">Apply 15–30 kg/ha NPK to Field B. Nitrogen slightly deficient — leaf analysis confirms.</div>
+          <span class="ai-rec-tag">ACTION REQUIRED</span>
+        </div>
+
+        <div class="ai-panel-card">
+          <div class="ai-card-title"><span class="ai-card-icon">💧</span>Water Forecast</div>
+          <div class="ai-body">Est. 3,200L required next 48hrs. Wed rain may cut demand by 800L. Tank needs refill in ~3 days.</div>
+        </div>
+
+        <div class="ai-panel-card">
+          <div class="ai-card-title"><span class="ai-card-icon">📈</span>Yield Forecast</div>
+          <div class="ai-body">Corn +12% above regional avg. Wheat on track. Lettuce at risk — needs intervention.</div>
+        </div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="p-card">
+        <div class="p-title">Active Alerts <span id="alert-count-label" style="color:var(--red);font-size:9px;margin-left:4px">(3)</span></div>
+        <div id="alerts-list">
+          <div class="alert-item alert-danger">🚨 Lettuce (Field D) health critical — moisture at 34%<div class="alert-time">5 MIN AGO</div></div>
+          <div class="alert-item alert-warn">⚠ Soil moisture Field D below 35% threshold<div class="alert-time">7 MIN AGO</div></div>
+          <div class="alert-item alert-info">ℹ Drone patrol scan completed — no visual anomalies<div class="alert-time">14 MIN AGO</div></div>
+        </div>
+      </div>
+
+      <!-- IRRIGATION LOG -->
+      <div class="p-card">
+        <div class="p-title">Irrigation Log</div>
+        <div id="irr-log-list">
+          <div class="irr-log-row"><div class="irr-dot irr-dot-on"></div><div class="irr-text">Field A — AI Auto ON</div><div class="irr-ts">06:32</div></div>
+          <div class="irr-log-row"><div class="irr-dot irr-dot-off"></div><div class="irr-text">Field A — AI Auto OFF</div><div class="irr-ts">09:15</div></div>
+          <div class="irr-log-row"><div class="irr-dot irr-dot-on"></div><div class="irr-text">Field B — Manual ON</div><div class="irr-ts">11:00</div></div>
+          <div class="irr-log-row"><div class="irr-dot irr-dot-off"></div><div class="irr-text">Field B — Manual OFF</div><div class="irr-ts">11:45</div></div>
+          <div class="irr-log-row"><div class="irr-dot irr-dot-on"></div><div class="irr-text">Field C — Scheduled ON</div><div class="irr-ts">13:00</div></div>
+          <div class="irr-log-row"><div class="irr-dot irr-dot-off"></div><div class="irr-text">Field C — Scheduled OFF</div><div class="irr-ts">13:40</div></div>
+        </div>
+      </div>
+
+      <!-- WATER USAGE CHART -->
+      <div class="p-card">
+        <div class="p-title cyan">7-Day Water Usage</div>
+        <div class="water-chart-wrap"><canvas id="water-chart"></canvas></div>
+      </div>
+    </div>
+
+  </div><!-- /main-layout -->
+
+  <!-- ======================================================
+       BOTTOM ANALYTICS BAR
+       ====================================================== -->
+  <div id="bottom-bar">
+    <div class="bm">
+      <div class="bm-label">Water Used Today</div>
+      <div class="bm-value" id="bm-water">4,280<span class="bm-unit">L</span></div>
+      <div class="bm-sub">Target: 5,000L · 86% used</div>
+      <div class="sparkline-wrap"><canvas id="sp-water"></canvas></div>
+    </div>
+
+    <div class="bm">
+      <div class="bm-label">Avg Soil Moisture</div>
+      <div class="bm-value" id="bm-moisture">62<span class="bm-unit">%</span></div>
+      <div class="bm-change bm-up" id="bm-moisture-chg">▲ +4% from yesterday</div>
+      <div class="sparkline-wrap"><canvas id="sp-moisture"></canvas></div>
+    </div>
+
+    <div class="bm">
+      <div class="bm-label">Avg Crop Health</div>
+      <div class="bm-value" id="bm-health">69<span class="bm-unit">%</span></div>
+      <div class="bm-change bm-up">▲ Good overall</div>
+      <div class="sparkline-wrap"><canvas id="sp-health"></canvas></div>
+    </div>
+
+    <div class="bm">
+      <div class="bm-label">Temperature</div>
+      <div class="bm-value" id="bm-temp">28<span class="bm-unit">°C</span></div>
+      <div class="bm-change bm-dn" id="bm-temp-chg">▼ -2° from today's peak</div>
+      <div class="sparkline-wrap"><canvas id="sp-temp"></canvas></div>
+    </div>
+
+    <div class="bm">
+      <div class="bm-label">Active Irr Zones</div>
+      <div class="bm-value" id="bm-zones">0<span class="bm-unit">/4</span></div>
+      <div class="bm-sub" id="bm-zones-sub">No fields irrigating</div>
+      <div class="sparkline-wrap"><canvas id="sp-zones"></canvas></div>
+    </div>
+
+    <div class="bm">
+      <div class="bm-label">Drone Status</div>
+      <div class="bm-value" id="bm-drone" style="font-size:16px;color:var(--text-dim)">IDLE</div>
+      <div class="bm-sub" id="bm-drone-sub">Last patrol: 14 min ago</div>
+      <div class="sparkline-wrap"><canvas id="sp-drone"></canvas></div>
+    </div>
+
+    <div class="bm" style="flex:1.6;min-width:180px">
+      <div class="bm-label">Water Usage — 7 Day Bar</div>
+      <div class="chart-wrap-wide"><canvas id="bottom-chart"></canvas></div>
+    </div>
+  </div><!-- /bottom-bar -->
+
+</div><!-- /app -->
+
+
+<!-- ============================================================
+     JAVASCRIPT — ALL LOGIC
+     ============================================================ -->
+<script>
+'use strict';
+
+// ================================================================
+// GLOBAL STATE — single source of truth
+// ================================================================
+const S = {
+  // Auth
+  loggedIn: false,
+
+  // Sensor values
+  sensors: {
+    moisture: 62, temp: 28, humidity: 71,
+    water: 78, light: 840, co2: 412
+  },
+
+  // Controls
+  ctrl: {
+    irrigation: false, drone: false, tractor: true,
+    rain: false, ai: true, lights: false
+  },
+
+  // 3D state
+  three: {
+    scene: null, camera: null, renderer: null,
+    mmRenderer: null, mmCamera: null,
+    animId: null,
+    objects: {},
+    waterParticles: [], rainDrops: [],
+    droneAngle: 0, tractorX: -8, tractorDir: 1,
+    mouseDown: false, autoRotate: false,
+    camTheta: Math.PI / 4, camPhi: Math.PI / 3.5, camR: 26,
+    camTarget: { x: 0, y: 0, z: 0 }
+  },
+
+  // Time simulation
+  dayTime: 14.5,
+  nightMode: false,
+
+  // Data history (for charts)
+  history: {
+    moisture: Array.from({length:20}, (_, i) => 52 + Math.sin(i * 0.5) * 10 + Math.random() * 6),
+    temp:     Array.from({length:20}, (_, i) => 25 + Math.sin(i * 0.4) * 5 + Math.random() * 2),
+    humidity: Array.from({length:20}, (_, i) => 67 + Math.sin(i * 0.6) * 8 + Math.random() * 4),
+    water7:   [3800, 4100, 3600, 4500, 4200, 3900, 4280]
+  },
+
+  alertCount: 3,
+  soundEnabled: true,
+  audioCtx: null,
+
+  // Log entries
+  logEntries: [
+    { time: '06:32', system: 'AI Engine', event: 'Auto-irrigation triggered', status: 'success', detail: 'Moisture 32% → below threshold' },
+    { time: '07:18', system: 'Drone', event: 'Patrol cycle started', status: 'info', detail: 'Route: Fields A→B→C→D' },
+    { time: '08:45', system: 'Sensor', event: 'Temp spike detected', status: 'warn', detail: '39°C — cooling advisory' },
+    { time: '09:15', system: 'AI Engine', event: 'Auto-irrigation stopped', status: 'success', detail: 'Moisture 68% → optimal' },
+    { time: '10:02', system: 'Drone', event: 'Patrol completed', status: 'info', detail: 'No anomalies detected' },
+    { time: '11:00', system: 'Irrigation', event: 'Manual ON — Field B', status: 'info', detail: 'Farmer initiated' },
+    { time: '11:44', system: 'Drone', event: 'Disease scan', status: 'warn', detail: 'Field C — early blight suspect' },
+    { time: '11:45', system: 'Irrigation', event: 'Manual OFF — Field B', status: 'success', detail: 'Zone complete' },
+    { time: '12:30', system: 'Tractor', event: 'Route replanned', status: 'info', detail: 'Avoided wet zone in Field B' },
+    { time: '13:00', system: 'Irrigation', event: 'Schedule ON — Field C', status: 'info', detail: 'Daily scheduled run' },
+    { time: '13:40', system: 'Irrigation', event: 'Schedule OFF — Field C', status: 'success', detail: 'Run complete — 320L applied' },
+    { time: '14:05', system: 'AI Engine', event: 'Fertilizer alert', status: 'warn', detail: 'Field B: N deficiency detected' },
+  ]
+};
+
+// ================================================================
+// AUTH
+// ================================================================
+function doLogin() {
+  const u = document.getElementById('l-user').value.trim();
+  const p = document.getElementById('l-pass').value;
+  if (u === 'farmer@agro.com' && p === 'farm2024') {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    S.loggedIn = true;
+    initApp();
+    setTimeout(() => toast('Welcome back! All 6 sensors online. Farm status: Nominal.', 'success'), 600);
+  } else {
+    document.getElementById('l-err').textContent = '✗ Invalid credentials. Use the demo account shown below.';
+    document.getElementById('login-screen').querySelector('.login-box').style.animation = 'none';
+    setTimeout(() => document.getElementById('login-screen').querySelector('.login-box').style.animation = '', 10);
+  }
+}
+document.getElementById('l-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+document.getElementById('l-user').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('l-pass').focus(); });
+
+function doLogout() {
+  if (S.three.animId) cancelAnimationFrame(S.three.animId);
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-screen').querySelector('.login-box').style.animation = 'loginAppear 0.4s ease both';
+  S.loggedIn = false;
+}
+
+// ================================================================
+// APP INIT
+// ================================================================
+function initApp() {
+  initThreeJS();
+  initAllCharts();
+  initClock();
+  buildLogTable();
+  startSensorLoop();
+  startDayCycle();
+  buildHeatmapGrid();
+}
+
+// ================================================================
+// THREE.JS — 3D FARM
+// ================================================================
+function initThreeJS() {
+  const canvas = document.getElementById('farm-canvas');
+  const col = canvas.parentElement;
+  const W = col.clientWidth, H = col.clientHeight;
+
+  // Renderer
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  R.setSize(W, H);
+  R.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.toneMapping = THREE.ACESFilmicToneMapping;
+  R.toneMappingExposure = 1.1;
+  S.three.renderer = R;
+
+  // Scene
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x001122, 0.016);
+  S.three.scene = scene;
+
+  // Camera
+  const cam = new THREE.PerspectiveCamera(52, W / H, 0.1, 200);
+  cam.position.set(18, 13, 18);
+  cam.lookAt(0, 0, 0);
+  S.three.camera = cam;
+
+  // Build world
+  buildWorld(scene);
+  buildLights(scene);
+  setupMouse(canvas, cam, scene);
+  setupOrbitControls(canvas);
+  initMinimap(scene);
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    const nW = col.clientWidth, nH = col.clientHeight;
+    R.setSize(nW, nH);
+    cam.aspect = nW / nH;
+    cam.updateProjectionMatrix();
+    if (S.three.mmRenderer) S.three.mmRenderer.setSize(110, 88);
+  });
+
+  animate3D();
+}
+
+// ---------- WORLD BUILDING ----------
+function buildWorld(s) {
+  // Ground
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(44, 44, 24, 24),
+    new THREE.MeshLambertMaterial({ color: 0x1e3a10 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  s.add(ground);
+
+  // Grid lines
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x2a5018, opacity: 0.35, transparent: true });
+  for (let i = -22; i <= 22; i += 4) {
+    [[-22, i], [22, i]].forEach((_, j, arr) => {
+      if (j === 0) {
+        const g = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-22, 0.01, i), new THREE.Vector3(22, 0.01, i)
+        ]);
+        s.add(new THREE.Line(g, lineMat));
+        const g2 = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(i, 0.01, -22), new THREE.Vector3(i, 0.01, 22)
+        ]);
+        s.add(new THREE.Line(g2, lineMat));
+      }
+    });
+  }
+
+  // 4 crop fields
+  const fields = [
+    { x: -8, z: -8, soil: 0x2a5c14, label: 'A' },
+    { x:  8, z: -8, soil: 0x3a6c10, label: 'B' },
+    { x: -8, z:  8, soil: 0x1e5520, label: 'C' },
+    { x:  8, z:  8, soil: 0x164810, label: 'D' },
+  ];
+  S.three.objects.fields = [];
+  fields.forEach(f => {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 0.12, 10),
+      new THREE.MeshLambertMaterial({ color: f.soil })
+    );
+    m.position.set(f.x, 0.06, f.z);
+    m.receiveShadow = true;
+    m.userData = { type: 'field', label: `Field ${f.label}`, clickable: true };
+    s.add(m);
+    S.three.objects.fields.push(m);
+  });
+
+  buildCrops(s);
+  buildFarmhouse(s);
+  buildWaterSystem(s);
+  buildWeatherStation(s);
+  buildTractor(s);
+  buildDrone(s);
+  buildTrees(s);
+  buildFence(s);
+  buildSkyDome(s);
+  buildSun(s);
+}
+
+function buildCrops(s) {
+  S.three.objects.crops = [];
+  const fieldDefs = [
+    { cx: -8, cz: -8, topColor: 0x22bb44, h: 1.3 },
+    { cx:  8, cz: -8, topColor: 0xccaa22, h: 1.0 },
+    { cx: -8, cz:  8, topColor: 0xee4422, h: 1.1 },
+    { cx:  8, cz:  8, topColor: 0x55cc55, h: 0.6 },
+  ];
+  fieldDefs.forEach((fd, fi) => {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const x = fd.cx - 3.5 + c * 2.3;
+        const z = fd.cz - 3.5 + r * 2.3;
+        // stem
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.07, fd.h, 5),
+          new THREE.MeshLambertMaterial({ color: 0x2a4a15 })
+        );
+        stem.position.set(x, fd.h / 2 + 0.12, z);
+        stem.castShadow = true;
+        s.add(stem);
+        // canopy
+        const top = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28 + Math.random() * 0.08, 7, 7),
+          new THREE.MeshLambertMaterial({ color: fd.topColor })
+        );
+        top.position.set(x, fd.h + 0.3, z);
+        top.castShadow = true;
+        top.userData = {
+          type: 'crop',
+          label: ['Corn','Wheat','Tomato','Lettuce'][fi],
+          field: ['A','B','C','D'][fi],
+          clickable: true,
+          health: Math.floor(55 + Math.random() * 40),
+          stage: ['Germinating','Vegetative','Flowering','Fruiting','Ripening'][Math.floor(Math.random() * 5)],
+          baseY: fd.h + 0.3
+        };
+        s.add(top);
+        S.three.objects.crops.push(top);
+      }
+    }
+  });
+}
+
+function buildFarmhouse(s) {
+  const pos = { x: -18, z: -18 };
+  // walls
+  const walls = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 3.5, 4),
+    new THREE.MeshLambertMaterial({ color: 0xd4a574 })
+  );
+  walls.position.set(pos.x, 1.75, pos.z);
+  walls.castShadow = true; walls.receiveShadow = true;
+  walls.userData = { type: 'farmhouse', label: 'Farm HQ', clickable: true };
+  s.add(walls);
+  // roof
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(3.8, 2.2, 4),
+    new THREE.MeshLambertMaterial({ color: 0x8b2222 })
+  );
+  roof.position.set(pos.x, 4.6, pos.z);
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  s.add(roof);
+  // door
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 1.8, 0.1),
+    new THREE.MeshLambertMaterial({ color: 0x5c2d0a })
+  );
+  door.position.set(pos.x, 0.9, pos.z + 2.05);
+  s.add(door);
+  // windows x2
+  [-1.2, 1.2].forEach(ox => {
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 0.7, 0.08),
+      new THREE.MeshLambertMaterial({ color: 0x88ccff, opacity: 0.7, transparent: true })
+    );
+    win.position.set(pos.x + ox, 2.2, pos.z + 2.05);
+    s.add(win);
+  });
+  S.three.objects.farmhouse = walls;
+}
+
+function buildWaterSystem(s) {
+  // Tank
+  const tank = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.3, 1.3, 3.5, 18),
+    new THREE.MeshLambertMaterial({ color: 0x1a4a6a })
+  );
+  tank.position.set(18, 1.75, -18);
+  tank.castShadow = true;
+  tank.userData = { type: 'tank', label: 'Water Tank', clickable: true, level: '78%', capacity: '3,000L' };
+  s.add(tank);
+  // water level inside tank
+  const wLevel = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.22, 1.22, 3.5 * 0.78, 16),
+    new THREE.MeshLambertMaterial({ color: 0x0066cc, opacity: 0.55, transparent: true })
+  );
+  wLevel.position.set(18, 0.15 + (3.5 * 0.78 / 2) - 1.75 + 0.1, -18);
+  s.add(wLevel);
+  S.three.objects.tank = tank;
+  S.three.objects.wLevel = wLevel;
+
+  // Pump box
+  const pump = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 1.6, 0.9),
+    new THREE.MeshLambertMaterial({ color: 0x555566 })
+  );
+  pump.position.set(16, 0.8, -16);
+  pump.castShadow = true;
+  pump.userData = { type: 'pump', label: 'Water Pump', clickable: true };
+  s.add(pump);
+  // pump light indicator
+  const pLight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff3355 })
+  );
+  pLight.position.set(16, 1.72, -15.55);
+  s.add(pLight);
+  S.three.objects.pump = pump;
+  S.three.objects.pumpLight = pLight;
+
+  // Pipe network — horizontal main pipes
+  const pipeMat = new THREE.MeshLambertMaterial({ color: 0x777788 });
+  const mainH = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 40, 6), pipeMat);
+  mainH.rotation.z = Math.PI / 2;
+  mainH.position.set(0, 0.22, 0);
+  s.add(mainH);
+  const mainV = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 40, 6), pipeMat);
+  mainV.rotation.x = Math.PI / 2;
+  mainV.position.set(0, 0.22, 0);
+  s.add(mainV);
+
+  // Sprinkler heads
+  S.three.objects.sprinklers = [];
+  const sprPos = [[-8,-8],[8,-8],[-8,8],[8,8],[-6,-8],[6,-8],[-8,6],[8,6],[0,-8],[0,8],[-8,0],[8,0]];
+  sprPos.forEach(([x, z]) => {
+    const sp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.06, 0.45, 7),
+      new THREE.MeshLambertMaterial({ color: 0x999aaa })
+    );
+    sp.position.set(x, 0.22, z);
+    s.add(sp);
+    S.three.objects.sprinklers.push(sp);
+  });
+}
+
+function buildWeatherStation(s) {
+  const wx = { x: 18, z: 18 };
+  // pole
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.07, 5, 7),
+    new THREE.MeshLambertMaterial({ color: 0xcccccc })
+  );
+  pole.position.set(wx.x, 2.5, wx.z);
+  s.add(pole);
+  // sensor box
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.6, 0.6),
+    new THREE.MeshLambertMaterial({ color: 0xeeeeee })
+  );
+  box.position.set(wx.x, 5.3, wx.z);
+  box.userData = { type: 'weather', label: 'Weather Station', clickable: true };
+  s.add(box);
+  S.three.objects.weatherStation = box;
+  // anemometer cups
+  for (let i = 0; i < 4; i++) {
+    const cup = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 6, 6),
+      new THREE.MeshLambertMaterial({ color: 0x444455 })
+    );
+    cup.position.set(wx.x + Math.cos(i * Math.PI / 2) * 0.45, 5.8, wx.z + Math.sin(i * Math.PI / 2) * 0.45);
+    s.add(cup);
+  }
+  // solar panel
+  const panel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.05, 0.5),
+    new THREE.MeshLambertMaterial({ color: 0x112244 })
+  );
+  panel.position.set(wx.x, 4.5, wx.z);
+  panel.rotation.x = -0.3;
+  s.add(panel);
+}
+
+function buildTractor(s) {
+  const g = new THREE.Group();
+
+  // body
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 1.2, 1.5),
+    new THREE.MeshLambertMaterial({ color: 0x228822 })
+  );
+  body.position.y = 0.9;
+  body.castShadow = true;
+  g.add(body);
+
+  // cabin
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.0, 0.9, 0.9),
+    new THREE.MeshLambertMaterial({ color: 0x1a6614 })
+  );
+  cabin.position.set(0.3, 1.95, 0);
+  cabin.castShadow = true;
+  g.add(cabin);
+
+  // cabin glass
+  const glass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 0.82, 0.05),
+    new THREE.MeshLambertMaterial({ color: 0x88ccff, opacity: 0.6, transparent: true })
+  );
+  glass.position.set(0.3, 1.95, 0.48);
+  g.add(glass);
+
+  // exhaust pipe
+  const exh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 1, 6),
+    new THREE.MeshLambertMaterial({ color: 0x333333 })
+  );
+  exh.position.set(-0.6, 1.8, 0.5);
+  g.add(exh);
+
+  // wheels (4)
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+  const wheelRimMat = new THREE.MeshLambertMaterial({ color: 0xcccccc });
+  [
+    [-0.9, 0.45, -0.7, 0.45, 0.22],
+    [-0.9, 0.45,  0.7, 0.45, 0.22],
+    [ 0.9, 0.75, -0.7, 0.6, 0.28],
+    [ 0.9, 0.75,  0.7, 0.6, 0.28],
+  ].forEach(([xo, yo, zo, r, thick]) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, thick, 14), wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(xo, yo, zo);
+    g.add(w);
+    const wr = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.4, r * 0.4, thick + 0.02, 8), wheelRimMat);
+    wr.rotation.z = Math.PI / 2;
+    wr.position.set(xo, yo, zo);
+    g.add(wr);
+  });
+
+  g.position.set(-8, 0, -15);
+  g.userData = { type: 'tractor', label: 'Autonomous Tractor T-7', clickable: true };
+  s.add(g);
+  S.three.objects.tractor = g;
+}
+
+function buildDrone(s) {
+  const g = new THREE.Group();
+
+  // body
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.18, 0.55),
+    new THREE.MeshLambertMaterial({ color: 0x1a1a2e })
+  );
+  g.add(body);
+
+  // camera dome
+  const cam = new THREE.Mesh(
+    new THREE.SphereGeometry(0.1, 8, 8),
+    new THREE.MeshLambertMaterial({ color: 0x333344 })
+  );
+  cam.position.y = -0.12;
+  g.add(cam);
+  const lens = new THREE.Mesh(
+    new THREE.SphereGeometry(0.05, 6, 6),
+    new THREE.MeshLambertMaterial({ color: 0x0044aa, opacity: 0.8, transparent: true })
+  );
+  lens.position.y = -0.17;
+  g.add(lens);
+
+  // 4 arms + rotors
+  S.three.objects.droneRotors = [];
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI / 2) + Math.PI / 4;
+    const ax = Math.cos(angle) * 0.55;
+    const az = Math.sin(angle) * 0.55;
+    // arm
+    const arm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.78, 5),
+      new THREE.MeshLambertMaterial({ color: 0x333344 })
+    );
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(ax * 0.5, 0, az * 0.5);
+    arm.rotation.y = -angle;
+    g.add(arm);
+    // rotor
+    const rotor = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 0.04, 10),
+      new THREE.MeshLambertMaterial({ color: 0x00aaff, opacity: 0.65, transparent: true })
+    );
+    rotor.position.set(ax, 0.06, az);
+    g.add(rotor);
+    S.three.objects.droneRotors.push(rotor);
+    // motor
+    const motor = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8),
+      new THREE.MeshLambertMaterial({ color: 0x444455 })
+    );
+    motor.position.set(ax, 0, az);
+    g.add(motor);
+  }
+
+  // LEDs
+  [0xff0000, 0x00ff00].forEach((c, i) => {
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 5, 5),
+      new THREE.MeshBasicMaterial({ color: c })
+    );
+    led.position.set(i === 0 ? -0.25 : 0.25, -0.05, 0);
+    g.add(led);
+  });
+
+  g.position.set(0, 6, 0);
+  g.userData = { type: 'drone', label: 'AgroSense Drone X1', clickable: true };
+  s.add(g);
+  S.three.objects.drone = g;
+}
+
+function buildTrees(s) {
+  const pos = [
+    [-19,-19],[-19,19],[19,-19],[19,19],
+    [-19,0],[19,0],[0,-19],[0,19],
+    [-14,12],[12,-14],[-16,-10],[14,10]
+  ];
+  pos.forEach(([x, z]) => {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.18, 2.8, 7),
+      new THREE.MeshLambertMaterial({ color: 0x4a2c0a })
+    );
+    trunk.position.set(x, 1.4, z);
+    trunk.castShadow = true;
+    s.add(trunk);
+    // 2-layer foliage
+    [2.8, 4.4].forEach((h, i) => {
+      const fol = new THREE.Mesh(
+        new THREE.ConeGeometry(1.4 - i * 0.3, 2.8 - i * 0.5, 7),
+        new THREE.MeshLambertMaterial({ color: i === 0 ? 0x1c5c14 : 0x144c0c })
+      );
+      fol.position.set(x, h, z);
+      fol.castShadow = true;
+      s.add(fol);
+    });
+  });
+}
+
+function buildFence(s) {
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x6b4c1a });
+  const railMat = new THREE.MeshLambertMaterial({ color: 0x5a3d12 });
+  const sides = [
+    { axis: 'x', fixed: -21 }, { axis: 'x', fixed: 21 },
+    { axis: 'z', fixed: -21 }, { axis: 'z', fixed: 21 }
+  ];
+  sides.forEach(side => {
+    for (let i = -20; i <= 20; i += 3) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.4, 0.14), postMat);
+      const rail1 = new THREE.Mesh(new THREE.BoxGeometry(side.axis === 'x' ? 0.12 : 3.1, 0.1, side.axis === 'x' ? 3.1 : 0.12), railMat);
+      const rail2 = rail1.clone();
+      if (side.axis === 'x') {
+        post.position.set(side.fixed, 0.7, i);
+        rail1.position.set(side.fixed, 0.9, i + 1.5);
+        rail2.position.set(side.fixed, 0.5, i + 1.5);
+      } else {
+        post.position.set(i, 0.7, side.fixed);
+        rail1.position.set(i + 1.5, 0.9, side.fixed);
+        rail2.position.set(i + 1.5, 0.5, side.fixed);
+      }
+      s.add(post); s.add(rail1); s.add(rail2);
+    }
+  });
+}
+
+function buildSkyDome(s) {
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(95, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x0a1a2a, side: THREE.BackSide })
+  );
+  s.add(sky);
+  S.three.objects.sky = sky;
+
+  // Stars
+  const starPositions = [];
+  for (let i = 0; i < 500; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.8;
+    starPositions.push(
+      80 * Math.sin(phi) * Math.cos(theta),
+      80 * Math.cos(phi),
+      80 * Math.sin(phi) * Math.sin(theta)
+    );
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+  S.three.objects.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35 }));
+  S.three.objects.stars.visible = false;
+  s.add(S.three.objects.stars);
+}
+
+function buildSun(s) {
+  // Sun sphere
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffdd88 })
+  );
+  sun.position.set(30, 35, -30);
+  s.add(sun);
+  S.three.objects.sun = sun;
+}
+
+function buildLights(s) {
+  // Ambient
+  const amb = new THREE.AmbientLight(0x334455, 0.45);
+  s.add(amb);
+  S.three.objects.ambientLight = amb;
+
+  // Directional (sun)
+  const sun = new THREE.DirectionalLight(0xfff4cc, 1.6);
+  sun.position.set(25, 35, -25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = 120;
+  sun.shadow.camera.left = -30;
+  sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30;
+  sun.shadow.camera.bottom = -30;
+  s.add(sun);
+  S.three.objects.sunLight = sun;
+
+  // Fill light
+  const fill = new THREE.DirectionalLight(0x334466, 0.35);
+  fill.position.set(-15, 12, -10);
+  s.add(fill);
+
+  // Night lamp near farmhouse
+  const lamp = new THREE.PointLight(0xffaa44, 0, 12);
+  lamp.position.set(-16, 4, -14);
+  s.add(lamp);
+  S.three.objects.farmLamp = lamp;
+}
+
+// ---------- ANIMATION LOOP ----------
+function animate3D() {
+  S.three.animId = requestAnimationFrame(animate3D);
+  const t = Date.now() * 0.001;
+  const o = S.three.objects;
+
+  // Tractor movement
+  if (S.ctrl.tractor && o.tractor) {
+    S.three.tractorX += 0.035 * S.three.tractorDir;
+    if (S.three.tractorX > 16) S.three.tractorDir = -1;
+    if (S.three.tractorX < -16) S.three.tractorDir = 1;
+    o.tractor.position.x = S.three.tractorX;
+    o.tractor.rotation.y = S.three.tractorDir > 0 ? 0 : Math.PI;
+    o.tractor.position.z = -12 + Math.sin(t * 0.25) * 5;
+  }
+
+  // Drone orbit
+  if (o.drone) {
+    const speed = S.ctrl.drone ? 0.022 : 0.004;
+    const radius = S.ctrl.drone ? 12 : 3;
+    const height = S.ctrl.drone ? 8 + Math.sin(t * 0.6) * 1.5 : 5 + Math.sin(t * 0.3) * 0.5;
+    S.three.droneAngle += speed;
+    o.drone.position.x = Math.cos(S.three.droneAngle) * radius;
+    o.drone.position.z = Math.sin(S.three.droneAngle) * radius;
+    o.drone.position.y = height;
+    o.drone.rotation.y = S.three.droneAngle + Math.PI / 2;
+    // Spin rotors
+    if (o.droneRotors) {
+      o.droneRotors.forEach(r => r.rotation.y += S.ctrl.drone ? 0.5 : 0.12);
+    }
+  }
+
+  // Crop gentle sway
+  if (o.crops) {
+    o.crops.forEach((c, i) => {
+      c.position.y = c.userData.baseY + Math.sin(t * 1.1 + i * 0.55) * 0.025;
+    });
+  }
+
+  // Weather station spin
+  if (o.weatherStation) o.weatherStation.rotation.y += 0.008;
+
+  // Sun movement
+  if (o.sun) {
+    const sunAngle = (S.three.dayTime / 24) * Math.PI * 2 - Math.PI / 2;
+    o.sun.position.set(
+      Math.cos(sunAngle) * 55,
+      Math.sin(sunAngle) * 45,
+      -25
+    );
+    if (o.sunLight) {
+      o.sunLight.position.copy(o.sun.position);
+    }
+  }
+
+  // Water particles
+  if (S.ctrl.irrigation) tickWaterParticles();
+  // Rain particles
+  if (S.ctrl.rain) tickRainDrops();
+
+  // Auto-rotate camera
+  if (S.three.autoRotate && !S.three.mouseDown) {
+    S.three.camTheta += 0.004;
+    updateCameraPosition();
+  }
+
+  S.three.renderer.render(S.three.scene, S.three.camera);
+  if (S.three.mmRenderer) {
+    S.three.mmRenderer.render(S.three.scene, S.three.mmCamera);
+  }
+}
+
+// ---------- WATER PARTICLES ----------
+function tickWaterParticles() {
+  const sprinklers = S.three.objects.sprinklers;
+  // emit
+  sprinklers.forEach((sp, i) => {
+    if (Math.random() < 0.35) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.08 + Math.random() * 0.06;
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 4, 4),
+        new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.75 })
+      );
+      p.position.copy(sp.position);
+      p.position.y += 0.35;
+      p.userData = {
+        vx: Math.cos(angle) * speed,
+        vy: 0.13 + Math.random() * 0.06,
+        vz: Math.sin(angle) * speed,
+        life: 1.0
+      };
+      S.three.scene.add(p);
+      S.three.waterParticles.push(p);
+    }
+  });
+  // update
+  S.three.waterParticles = S.three.waterParticles.filter(p => {
+    p.userData.vy -= 0.007;
+    p.position.x += p.userData.vx;
+    p.position.y += p.userData.vy;
+    p.position.z += p.userData.vz;
+    p.userData.life -= 0.035;
+    p.material.opacity = p.userData.life * 0.75;
+    if (p.position.y < 0.05 || p.userData.life <= 0) {
+      S.three.scene.remove(p);
+      p.geometry.dispose();
+      return false;
+    }
+    return true;
+  });
+}
+
+// ---------- RAIN DROPS ----------
+function tickRainDrops() {
+  if (Math.random() < 0.7) {
+    for (let i = 0; i < 8; i++) {
+      const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.05, -0.45, 0)];
+      const drop = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.45 })
+      );
+      drop.position.set(
+        (Math.random() - 0.5) * 44,
+        12 + Math.random() * 6,
+        (Math.random() - 0.5) * 44
+      );
+      drop.userData.speed = 0.35 + Math.random() * 0.2;
+      S.three.scene.add(drop);
+      S.three.rainDrops.push(drop);
+    }
+  }
+  S.three.rainDrops = S.three.rainDrops.filter(d => {
+    d.position.y -= d.userData.speed;
+    if (d.position.y < 0) {
+      S.three.scene.remove(d);
+      d.geometry.dispose();
+      return false;
+    }
+    return true;
+  });
+}
+
+// ---------- MOUSE INTERACTION ----------
+function setupMouse(canvas, cam, scene) {
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const tip = document.getElementById('tooltip3d');
+  let tipTimeout;
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, cam);
+
+    const clickable = [];
+    scene.traverse(o => { if (o.userData && o.userData.clickable) clickable.push(o); });
+    const hits = raycaster.intersectObjects(clickable, false);
+
+    if (hits.length > 0) {
+      canvas.style.cursor = 'pointer';
+      const d = hits[0].object.userData;
+      const x = e.clientX - rect.left + 14;
+      const y = e.clientY - rect.top - 14;
+
+      let html = `<div class="tt-title">${d.label || 'Object'}</div>`;
+      if (d.type === 'crop')      html += buildTT([['Field', d.field], ['Health', d.health+'%'], ['Stage', d.stage]], 'Click for details');
+      if (d.type === 'field')     html += buildTT([['Field', d.label], ['Click', 'View analytics']], 'Click to inspect');
+      if (d.type === 'tank')      html += buildTT([['Level', d.level], ['Capacity', d.capacity]], 'Click for details');
+      if (d.type === 'pump')      html += buildTT([['Status', S.ctrl.irrigation ? '● ACTIVE' : '○ STANDBY']], 'Click to toggle');
+      if (d.type === 'drone')     html += buildTT([['Mode', S.ctrl.drone ? 'PATROLLING' : 'IDLE'], ['Altitude', S.three.objects.drone.position.y.toFixed(1)+'m']], 'Click to toggle');
+      if (d.type === 'tractor')   html += buildTT([['Mode', S.ctrl.tractor ? 'AUTONOMOUS' : 'MANUAL'], ['Speed', '4.5 km/h']], 'Click for status');
+      if (d.type === 'farmhouse') html += buildTT([['Status', 'All systems OK'], ['Staff', '3 active']], 'Farm HQ');
+      if (d.type === 'weather')   html += buildTT([['Temp', S.sensors.temp.toFixed(0)+'°C'], ['Humidity', S.sensors.humidity.toFixed(0)+'%']], null);
+
+      tip.style.left = Math.min(x, rect.width - 190) + 'px';
+      tip.style.top  = Math.max(y - 80, 10) + 'px';
+      tip.innerHTML = html;
+      tip.style.display = 'block';
+    } else {
+      canvas.style.cursor = 'default';
+      tip.style.display = 'none';
+    }
+  });
+
+  canvas.addEventListener('click', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, cam);
+    const clickable = [];
+    scene.traverse(o => { if (o.userData && o.userData.clickable) clickable.push(o); });
+    const hits = raycaster.intersectObjects(clickable, false);
+    if (hits.length > 0) {
+      const d = hits[0].object.userData;
+      handleObjectClick(d);
+      playSound('click');
+    }
+  });
+
+  canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+}
+
+function buildTT(rows, action) {
+  let h = '';
+  rows.forEach(([k, v]) => h += `<div class="tt-row"><span class="tt-key">${k}</span><span class="tt-val">${v}</span></div>`);
+  if (action) h += `<div class="tt-action">▸ ${action}</div>`;
+  return h;
+}
+
+function handleObjectClick(d) {
+  if (d.type === 'pump') {
+    document.getElementById('ctrl-irr').checked = !S.ctrl.irrigation;
+    ctrlChange('irrigation', document.getElementById('ctrl-irr'));
+  } else if (d.type === 'drone') {
+    document.getElementById('ctrl-drone').checked = !S.ctrl.drone;
+    ctrlChange('drone', document.getElementById('ctrl-drone'));
+  } else if (d.type === 'tractor') {
+    toast(`Tractor T-7: ${S.ctrl.tractor ? 'Autonomous mode — Plowing Field B row 3/8' : 'Manual mode — Parked at depot'}`, 'info');
+  } else if (d.type === 'crop') {
+    toast(`🌱 ${d.label} (Field ${d.field}) — Health: ${d.health}% — Stage: ${d.stage}`, d.health > 70 ? 'success' : d.health > 50 ? 'warn' : 'danger');
+    addLogEntry('Sensor', `Crop inspected — Field ${d.field}`, 'info', `${d.label}: ${d.health}% health, ${d.stage}`);
+  } else if (d.type === 'field') {
+    toast(`📊 ${d.label} — Click Analytics tab for detailed field data`, 'info');
+  } else if (d.type === 'tank') {
+    toast(`🪣 Water Tank: ${d.level} full — ${d.capacity} capacity — Refill in ~3 days`, 'info');
+  } else if (d.type === 'farmhouse') {
+    toast('🏠 Farm HQ — All systems nominal. Next scheduled maintenance: Sunday 08:00', 'success');
+  } else if (d.type === 'weather') {
+    toast(`🌡 Weather: ${S.sensors.temp.toFixed(0)}°C · Humidity ${S.sensors.humidity.toFixed(0)}% · Wind 12 km/h · UV 6.2`, 'info');
+  }
+}
+
+// ---------- ORBIT CAMERA CONTROLS ----------
+function setupOrbitControls(canvas) {
+  let down = false, lastX = 0, lastY = 0;
+  canvas.addEventListener('mousedown', e => { down = true; lastX = e.clientX; lastY = e.clientY; S.three.mouseDown = true; S.three.autoRotate = false; });
+  window.addEventListener('mouseup', () => { down = false; S.three.mouseDown = false; });
+  canvas.addEventListener('mousemove', e => {
+    if (!down) return;
+    S.three.camTheta -= (e.clientX - lastX) * 0.007;
+    S.three.camPhi = Math.max(0.15, Math.min(Math.PI / 2.05, S.three.camPhi + (e.clientY - lastY) * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+    updateCameraPosition();
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    S.three.camR = Math.max(7, Math.min(55, S.three.camR + e.deltaY * 0.05));
+    updateCameraPosition();
+  }, { passive: false });
+  canvas.addEventListener('touchstart', e => { if (e.touches.length === 1) { down = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; S.three.autoRotate = false; } });
+  canvas.addEventListener('touchmove', e => {
+    if (!down || e.touches.length !== 1) return;
+    e.preventDefault();
+    S.three.camTheta -= (e.touches[0].clientX - lastX) * 0.007;
+    S.three.camPhi = Math.max(0.15, Math.min(Math.PI / 2.05, S.three.camPhi + (e.touches[0].clientY - lastY) * 0.006));
+    lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+    updateCameraPosition();
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { down = false; });
+}
+
+function updateCameraPosition() {
+  const { camTheta, camPhi, camR } = S.three;
+  S.three.camera.position.x = camR * Math.sin(camPhi) * Math.cos(camTheta);
+  S.three.camera.position.y = camR * Math.cos(camPhi);
+  S.three.camera.position.z = camR * Math.sin(camPhi) * Math.sin(camTheta);
+  S.three.camera.lookAt(S.three.camTarget.x, S.three.camTarget.y, S.three.camTarget.z);
+}
+
+// ---------- MINIMAP ----------
+function initMinimap(scene) {
+  const mmCanvas = document.getElementById('minimap-canvas');
+  const mmR = new THREE.WebGLRenderer({ canvas: mmCanvas, antialias: false, alpha: true });
+  mmR.setSize(110, 88);
+  S.three.mmRenderer = mmR;
+  const mmCam = new THREE.PerspectiveCamera(55, 110 / 88, 0.1, 120);
+  mmCam.position.set(0, 45, 0);
+  mmCam.lookAt(0, 0, 0);
+  S.three.mmCamera = mmCam;
+}
+
+// ---------- CAMERA PRESETS ----------
+function setCamera(preset, btn) {
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('drone-overlay').classList.remove('active');
+  S.three.autoRotate = false;
+
+  if (preset === 'overview') {
+    S.three.camTheta = Math.PI / 4;
+    S.three.camPhi = Math.PI / 3.5;
+    S.three.camR = 26;
+    S.three.camTarget = { x: 0, y: 0, z: 0 };
+  } else if (preset === 'top') {
+    S.three.camPhi = 0.15;
+    S.three.camR = 38;
+    S.three.camTarget = { x: 0, y: 0, z: 0 };
+  } else if (preset === 'close') {
+    S.three.camTheta = Math.PI / 4;
+    S.three.camPhi = Math.PI / 2.5;
+    S.three.camR = 14;
+    S.three.camTarget = { x: -4, y: 0, z: -4 };
+  } else if (preset === 'drone') {
+    if (S.three.objects.drone) {
+      const dp = S.three.objects.drone.position;
+      S.three.camera.position.set(dp.x, dp.y + 1, dp.z + 3);
+      S.three.camera.lookAt(0, 0, 0);
+      document.getElementById('drone-overlay').classList.add('active');
+      toast('Drone surveillance camera activated', 'info');
+      return;
+    }
+  }
+  updateCameraPosition();
+}
+
+// ================================================================
+// DAY / NIGHT CYCLE
+// ================================================================
+function startDayCycle() {
+  setInterval(() => {
+    if (S.nightMode) return;
+    S.three.dayTime = (S.three.dayTime + 0.04) % 24;
+    applyDayNight(S.three.dayTime);
+  }, 400);
+}
+
+function applyDayNight(hour) {
+  const isDay = hour >= 5.5 && hour < 20.5;
+  const progress = isDay
+    ? Math.sin(((hour - 5.5) / 15) * Math.PI)
+    : 0;
+
+  const o = S.three.objects;
+  if (o.sunLight) {
+    o.sunLight.intensity = isDay ? (0.1 + progress * 1.7) : 0.02;
+    o.sunLight.color.setHSL(0.12 - progress * 0.02, 0.8, 0.85 - progress * 0.1);
+  }
+  if (o.ambientLight) {
+    o.ambientLight.intensity = isDay ? (0.2 + progress * 0.45) : 0.06;
+    o.ambientLight.color.setHSL(0.6 - progress * 0.1, 0.3, 0.5);
+  }
+  if (o.sky) {
+    const sky = new THREE.Color(0x0a1a2a).lerp(new THREE.Color(0x5588bb), isDay ? progress : 0);
+    o.sky.material.color.copy(sky);
+  }
+  if (o.stars) o.stars.visible = progress < 0.15;
+  if (o.farmLamp) o.farmLamp.intensity = isDay ? 0 : (2 + Math.sin(Date.now() * 0.002) * 0.3);
+
+  // HUD update
+  const h = Math.floor(hour);
+  const m = String(Math.floor((hour % 1) * 60)).padStart(2, '0');
+  document.getElementById('dh-icon').textContent = hour >= 5.5 && hour < 20.5
+    ? (progress > 0.7 ? '☀' : progress > 0.3 ? '🌤' : '🌅')
+    : (hour >= 20 ? '🌙' : '🌌');
+  document.getElementById('dh-label').textContent = `${isDay ? 'Day' : 'Night'} — ${h}:${m}`;
+}
+
+function toggleDayNight() {
+  S.nightMode = !S.nightMode;
+  if (S.nightMode) {
+    applyDayNight(22);
+    toast('Night simulation activated — farm lighting on', 'info');
+    document.querySelector('[onclick="toggleDayNight()"]').textContent = '☀ DAY';
+  } else {
+    S.three.dayTime = 10;
+    toast('Day mode restored', 'success');
+    document.querySelector('[onclick="toggleDayNight()"]').textContent = '🌙 NIGHT';
+  }
+}
+
+// ================================================================
+// SENSOR SIMULATION
+// ================================================================
+function startSensorLoop() {
+  setInterval(tickSensors, 2200);
+}
+
+function tickSensors() {
+  if (!S.loggedIn) return;
+  const sen = S.sensors;
+
+  // Natural drift + rain/irrigation effects
+  const irrBoost = S.ctrl.irrigation ? 2.5 : 0;
+  const rainBoost = S.ctrl.rain ? 1.8 : 0;
+  const irrDrain = S.ctrl.irrigation ? 0.6 : 0;
+
+  sen.moisture = clamp(sen.moisture + rand(-1.8, 1.2) + irrBoost + rainBoost - 0.6, 15, 98);
+  sen.temp     = clamp(sen.temp + rand(-0.5, 0.5) + (S.ctrl.rain ? -0.3 : 0.1), 10, 44);
+  sen.humidity = clamp(sen.humidity + rand(-1.5, 1.5) + (S.ctrl.rain ? 2.5 : -0.2), 25, 98);
+  sen.water    = clamp(sen.water - 0.08 - irrDrain + (S.ctrl.rain ? 0.12 : 0), 5, 100);
+  sen.light    = clamp(sen.light + rand(-30, 30) + (S.ctrl.rain ? -80 : 15) + (S.nightMode ? -400 : 0), 0, 1200);
+  sen.co2      = clamp(sen.co2 + rand(-5, 5), 380, 600);
+
+  updateSensorDisplay();
+  pushHistory();
+  updateLiveChart();
+  checkAlerts();
+  aiAutoTrigger();
+
+  // Update bottom bar
+  document.getElementById('bm-moisture').innerHTML = sen.moisture.toFixed(0) + '<span class="bm-unit">%</span>';
+  document.getElementById('bm-temp').innerHTML = sen.temp.toFixed(0) + '<span class="bm-unit">°C</span>';
+  document.getElementById('wx-temp').textContent = sen.temp.toFixed(0) + '°C';
+}
+
+function updateSensorDisplay() {
+  const s = S.sensors;
+
+  setEl('sv-moisture', `${s.moisture.toFixed(0)}<span class="sc-unit">%</span>`);
+  setEl('sv-temp',     `${s.temp.toFixed(0)}<span class="sc-unit">°C</span>`);
+  setEl('sv-humidity', `${s.humidity.toFixed(0)}<span class="sc-unit">%</span>`);
+  setEl('sv-water',    `${s.water.toFixed(0)}<span class="sc-unit">%</span>`);
+  setEl('sv-light',    `${s.light.toFixed(0)}<span class="sc-unit">μmol</span>`);
+  setEl('sv-co2',      `${s.co2.toFixed(0)}<span class="sc-unit">ppm</span>`);
+
+  setWidth('sf-moisture', s.moisture);
+  setWidth('sf-temp',     (s.temp / 44) * 100);
+  setWidth('sf-humidity', s.humidity);
+  setWidth('sf-water',    s.water);
+  setWidth('sf-light',    (s.light / 1200) * 100);
+  setWidth('sf-co2',      ((s.co2 - 350) / 250) * 100);
+}
+
+function pushHistory() {
+  const h = S.history;
+  h.moisture.push(S.sensors.moisture); h.moisture.shift();
+  h.temp.push(S.sensors.temp);         h.temp.shift();
+  h.humidity.push(S.sensors.humidity); h.humidity.shift();
+}
+
+function checkAlerts() {
+  const s = S.sensors;
+  if (s.moisture < 30) pushAlert('danger', `Critical soil moisture: ${s.moisture.toFixed(0)}% in sensor zone`);
+  if (s.temp > 40)     pushAlert('warn',   `High temperature alert: ${s.temp.toFixed(0)}°C — reduce sun exposure`);
+  if (s.water < 20)    pushAlert('danger', `Water tank critically low: ${s.water.toFixed(0)}%`);
+  if (s.humidity > 90) pushAlert('warn',   `High humidity ${s.humidity.toFixed(0)}% — fungal risk elevated`);
+}
+
+function aiAutoTrigger() {
+  if (!S.ctrl.ai) return;
+  const m = S.sensors.moisture;
+
+  // Auto-start irrigation if moisture drops
+  if (m < 33 && !S.ctrl.irrigation && !S.ctrl.rain) {
+    S.ctrl.irrigation = true;
+    document.getElementById('ctrl-irr').checked = true;
+    updateIrrigationVisuals(true);
+    toast(`🤖 AI Auto-Irrigation TRIGGERED — Moisture at ${m.toFixed(0)}% (below 33% threshold)`, 'warn');
+    pushAlert('info', `AI activated auto-irrigation — moisture at ${m.toFixed(0)}%`);
+    addLogEntry('AI Engine', 'Auto-irrigation triggered', 'warn', `Moisture: ${m.toFixed(0)}%`);
+    addIrrLog('All Fields — AI Auto ON', true);
+    playSound('water');
+  }
+  // Auto-stop when optimal
+  if (m > 72 && S.ctrl.irrigation && !S.ctrl.rain) {
+    S.ctrl.irrigation = false;
+    document.getElementById('ctrl-irr').checked = false;
+    updateIrrigationVisuals(false);
+    toast(`🤖 AI Auto-Irrigation STOPPED — Moisture optimal at ${m.toFixed(0)}%`, 'success');
+    addLogEntry('AI Engine', 'Auto-irrigation stopped', 'success', `Moisture: ${m.toFixed(0)}%`);
+    addIrrLog('All Fields — AI Auto OFF', false);
+  }
+}
+
+// ================================================================
+// CONTROL HANDLERS
+// ================================================================
+function ctrlChange(type, el) {
+  const on = el.checked;
+  S.ctrl[type] = on;
+
+  if (type === 'irrigation') {
+    updateIrrigationVisuals(on);
+    toast(on ? '💧 Irrigation system ACTIVATED — 4 zones watering' : '💧 Irrigation system DEACTIVATED', on ? 'success' : 'warn');
+    addIrrLog(`All Fields — Manual ${on ? 'ON' : 'OFF'}`, on);
+    addLogEntry('Irrigation', `Manual ${on ? 'ON' : 'OFF'}`, on ? 'info' : 'success', 'Farmer initiated');
+    if (on) playSound('water'); else stopSound('water');
+    document.getElementById('bm-zones').innerHTML = on ? `4<span class="bm-unit">/4</span>` : `0<span class="bm-unit">/4</span>`;
+    document.getElementById('bm-zones-sub').textContent = on ? 'Fields A, B, C, D active' : 'No fields irrigating';
+  }
+
+  if (type === 'drone') {
+    document.getElementById('drone-overlay').classList.toggle('active', on);
+    document.getElementById('bm-drone').textContent = on ? 'ACTIVE' : 'IDLE';
+    document.getElementById('bm-drone').style.color = on ? 'var(--green)' : 'var(--text-dim)';
+    document.getElementById('bm-drone-sub').textContent = on ? 'Patrolling all fields' : 'Last patrol: 14 min ago';
+    toast(on ? '🚁 Drone patrol STARTED — Surveillance active over all fields' : '🚁 Drone returning to base — Patrol ended', on ? 'success' : 'info');
+    addLogEntry('Drone', on ? 'Patrol started' : 'Patrol ended', 'info', on ? 'Route: All fields' : 'Returned to dock');
+    if (on) playSound('drone'); else stopSound('drone');
+  }
+
+  if (type === 'tractor') {
+    toast(on ? '🚜 Tractor autonomous mode ENABLED — Route: Field B' : '🚜 Tractor stopped — Manual mode activated', on ? 'success' : 'warn');
+    addLogEntry('Tractor', on ? 'Autonomous mode started' : 'Stopped', on ? 'info' : 'warn', on ? 'Field B plowing' : 'Parked at depot');
+  }
+
+  if (type === 'rain') {
+    document.getElementById('rain-overlay').classList.toggle('active', on);
+    document.getElementById('wx-icon').textContent = on ? '🌧' : '☀️';
+    document.getElementById('wx-desc').textContent = on ? 'Heavy Rain · Simulated' : 'Partly Cloudy · Favorable';
+    document.getElementById('wx-rain').textContent = on ? '100%' : '18%';
+    toast(on ? '🌧 Rain simulation STARTED — Natural irrigation in progress' : '🌧 Rain stopped — Clear skies', on ? 'info' : 'success');
+    if (on) {
+      playSound('rain');
+      // auto-stop manual irrigation during rain
+      if (S.ctrl.irrigation) {
+        setTimeout(() => {
+          S.ctrl.irrigation = false;
+          document.getElementById('ctrl-irr').checked = false;
+          updateIrrigationVisuals(false);
+          toast('💧 Irrigation auto-disabled — Rain detected', 'info');
+          addIrrLog('All Fields — Auto OFF (Rain)', false);
+        }, 2000);
+      }
+    } else stopSound('rain');
+  }
+
+  if (type === 'ai') {
+    toast(on ? '🤖 AI automation ENABLED — Monitoring all sensors' : '🤖 AI automation DISABLED — Manual mode', on ? 'success' : 'warn');
+  }
+
+  if (type === 'lights') {
+    const lamp = S.three.objects.farmLamp;
+    if (lamp) lamp.intensity = on ? 5 : 0;
+    toast(on ? '💡 Field lighting ON — Night operation mode' : '💡 Field lighting OFF', on ? 'info' : 'success');
+  }
+}
+
+function updateIrrigationVisuals(on) {
+  const pLight = S.three.objects.pumpLight;
+  if (pLight) pLight.material.color.setHex(on ? 0x00ff88 : 0xff3355);
+  document.getElementById('irr-active').classList.toggle('visible', on);
+}
+
+// ================================================================
+// HEATMAP
+// ================================================================
+function buildHeatmapGrid() {
+  const grid = document.getElementById('hm-grid');
+  grid.innerHTML = '';
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 12; c++) {
+      const moisture = 15 + Math.random() * 80;
+      const cell = document.createElement('div');
+      cell.className = 'hm-cell';
+      // map moisture to color: dry=red, mid=yellow, moist=green
+      const t = moisture / 95;
+      const rv = t < 0.5 ? 255 : Math.round(255 * (1 - (t - 0.5) * 2));
+      const gv = t > 0.5 ? 255 : Math.round(255 * t * 2);
+      cell.style.background = `rgb(${rv},${gv},40)`;
+      cell.title = `Moisture: ${moisture.toFixed(0)}%`;
+      cell.dataset.moisture = moisture.toFixed(0);
+      grid.appendChild(cell);
+    }
+  }
+}
+function showHeatmap()  { document.getElementById('heatmap-overlay').classList.add('visible'); buildHeatmapGrid(); playSound('click'); }
+function hideHeatmap()  { document.getElementById('heatmap-overlay').classList.remove('visible'); }
+
+// ================================================================
+// TAB NAVIGATION
+// ================================================================
+let currentTab = 'dashboard';
+function showTab(btn, tab) {
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  ['analytics','ai','logs'].forEach(t => {
+    const p = document.getElementById(t + '-panel');
+    if (p) p.classList.toggle('visible', t === tab && tab !== 'dashboard');
+  });
+  currentTab = tab;
+  playSound('click');
+
+  if (tab === 'analytics') {
+    setTimeout(buildAnalyticsCharts, 100);
+    toast('Analytics panel loaded — showing 30-day farm performance', 'info');
+  } else if (tab === 'ai') {
+    toast('AI Engine panel — live recommendations based on current sensor data', 'info');
+  } else if (tab === 'logs') {
+    buildLogTable();
+    toast('System logs loaded — displaying last 24 hours of automation events', 'info');
+  }
+}
+function closePanel(tab) {
+  document.getElementById(tab + '-panel').classList.remove('visible');
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.querySelector('.nav-tab').classList.add('active');
+  currentTab = 'dashboard';
+}
+
+// ================================================================
+// ALERTS & LOGS
+// ================================================================
+function pushAlert(type, msg) {
+  const list = document.getElementById('alerts-list');
+  const now = new Date();
+  const ts = 'JUST NOW';
+  const icons = { danger: '🚨', warn: '⚠', info: 'ℹ', success: '✓' };
+  const div = document.createElement('div');
+  div.className = `alert-item alert-${type}`;
+  div.innerHTML = `${icons[type] || ''} ${msg}<div class="alert-time">${ts}</div>`;
+  list.insertBefore(div, list.firstChild);
+  while (list.children.length > 8) list.removeChild(list.lastChild);
+  S.alertCount++;
+  document.getElementById('bell-badge').textContent = S.alertCount;
+  document.getElementById('alert-count-label').textContent = `(${S.alertCount})`;
+}
+
+function addIrrLog(text, on) {
+  const log = document.getElementById('irr-log-list');
+  const now = new Date();
+  const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const div = document.createElement('div');
+  div.className = 'irr-log-row';
+  div.innerHTML = `<div class="irr-dot ${on ? 'irr-dot-on' : 'irr-dot-off'}"></div><div class="irr-text">${text}</div><div class="irr-ts">${ts}</div>`;
+  log.insertBefore(div, log.firstChild);
+  while (log.children.length > 8) log.removeChild(log.lastChild);
+}
+
+function addLogEntry(system, event, status, detail) {
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  S.logEntries.unshift({ time, system, event, status, detail });
+  if (S.logEntries.length > 50) S.logEntries.pop();
+  if (currentTab === 'logs') buildLogTable();
+}
+
+function buildLogTable() {
+  const tbody = document.getElementById('log-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  S.logEntries.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-family:'Orbitron',monospace;font-size:10px;color:var(--text-dim)">${e.time}</td>
+      <td style="color:var(--cyan);font-weight:600">${e.system}</td>
+      <td>${e.event}</td>
+      <td><span class="log-badge lb-${e.status}">${e.status.toUpperCase()}</span></td>
+      <td style="color:var(--text-dim);font-size:10px">${e.detail}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function onBellClick() {
+  toast(`${S.alertCount} active alerts — ${document.querySelectorAll('.alert-danger').length} critical`, 'warn');
+  document.getElementById('bell-badge').textContent = '0';
+  S.alertCount = 0;
+  document.getElementById('alert-count-label').textContent = '(0)';
+}
+
+// ================================================================
+// QUICK ACTIONS
+// ================================================================
+function runAIAnalysis() {
+  toast('🤖 AI analysis running... Scanning all 4 fields via satellite + drone imagery', 'info');
+  setTimeout(() => {
+    toast('🤖 Analysis complete — 3 recommendations generated. See AI Engine tab.', 'success');
+    addLogEntry('AI Engine', 'Full analysis completed', 'success', '3 recommendations generated');
+    pushAlert('info', 'AI analysis complete — 3 new recommendations in AI Engine tab');
+  }, 2500);
+  playSound('click');
+}
+
+function emergencyStop() {
+  S.ctrl.irrigation = false;
+  S.ctrl.drone = false;
+  S.ctrl.tractor = false;
+  S.ctrl.rain = false;
+  document.getElementById('ctrl-irr').checked = false;
+  document.getElementById('ctrl-drone').checked = false;
+  document.getElementById('ctrl-tractor').checked = false;
+  document.getElementById('ctrl-rain').checked = false;
+  updateIrrigationVisuals(false);
+  document.getElementById('drone-overlay').classList.remove('active');
+  document.getElementById('rain-overlay').classList.remove('active');
+  toast('🛑 EMERGENCY STOP — All field systems halted', 'danger');
+  pushAlert('danger', 'EMERGENCY STOP activated by farmer');
+  addLogEntry('System', 'Emergency stop activated', 'danger', 'All systems halted');
+  playSound('click');
+}
+
+function sensorClick(type) {
+  const s = S.sensors;
+  const info = {
+    moisture: `Soil Moisture: ${s.moisture.toFixed(0)}% — Optimal range 40–70%. ${s.moisture < 35 ? 'BELOW THRESHOLD — Irrigation recommended!' : s.moisture > 80 ? 'Above optimal — reduce irrigation' : 'Within optimal range'}`,
+    temp: `Temperature: ${s.temp.toFixed(0)}°C — Seasonal avg 24°C. ${s.temp > 38 ? 'HIGH ALERT — Cooling measures recommended' : s.temp < 10 ? 'LOW TEMP — Frost risk' : 'Favorable conditions'}`,
+    humidity: `Humidity: ${s.humidity.toFixed(0)}% — ${s.humidity > 85 ? 'HIGH — Fungal disease risk elevated' : s.humidity < 30 ? 'LOW — Water stress possible' : 'Optimal for growth'}`,
+    water: `Water Tank: ${s.water.toFixed(0)}% — ~${Math.round(s.water * 30)}L remaining (3,000L capacity). ${s.water < 25 ? 'LOW — Schedule refill soon!' : 'Sufficient supply'}`,
+    light: `PAR Light: ${s.light.toFixed(0)} μmol/m²/s — ${s.light > 800 ? 'Excellent photosynthesis conditions' : s.light > 400 ? 'Moderate light — good growth' : 'Low light — check shade cover'}`,
+    co2: `CO₂: ${s.co2.toFixed(0)} ppm — ${s.co2 > 500 ? 'Elevated — good for growth in enclosed areas' : 'Normal atmospheric levels'}`
+  };
+  toast(info[type] || 'Sensor data unavailable', s.moisture < 35 || s.temp > 38 ? 'warn' : 'info');
+  playSound('click');
+}
+
+function cropClick(crop, field, health, stage, step) {
+  toast(`🌱 ${crop} (${field}) — Health: ${health}% — Stage: ${stage} (Step ${step}) — Click AI Engine for full yield forecast`, health > 70 ? 'success' : health > 50 ? 'warn' : 'danger');
+  playSound('click');
+}
+
+// ================================================================
+// TOAST
+// ================================================================
+function toast(msg, type = 'info') {
+  const root = document.getElementById('toast-root');
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.textContent = msg;
+  root.appendChild(t);
+  setTimeout(() => { if (t.parentNode) t.remove(); }, 4200);
+  playSound('click');
+}
+
+// ================================================================
+// CHARTS
+// ================================================================
+let charts = {};
+
+function initAllCharts() {
+  charts.live    = makeLiveChart();
+  charts.water   = makeWaterChart();
+  charts.bottom  = makeBottomChart();
+  charts.sp_water    = makeSparkline('sp-water',   'rgb(0,212,255)',   [3800,4100,3600,4500,4200,3900,4280]);
+  charts.sp_moisture = makeSparkline('sp-moisture', 'rgb(0,255,136)',   [58,62,60,65,61,63,62]);
+  charts.sp_health   = makeSparkline('sp-health',   'rgb(0,255,136)',   [70,72,71,74,73,74,69]);
+  charts.sp_temp     = makeSparkline('sp-temp',     'rgb(255,140,66)',  [30,29,28,31,30,29,28]);
+  charts.sp_zones    = makeSparkline('sp-zones',    'rgb(0,170,255)',   [1,2,2,1,3,2,0]);
+  charts.sp_drone    = makeSparkline('sp-drone',    'rgb(136,85,255)',  [0,1,0,1,1,0,0]);
+}
+
+const CHART_DEFAULTS = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  animation: { duration: 0 }
+};
+
+function makeLiveChart() {
+  const ctx = document.getElementById('live-chart').getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: S.history.moisture.map(() => ''),
+      datasets: [
+        { label: 'Moisture', data: [...S.history.moisture], borderColor: '#00d4ff', borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: false },
+        { label: 'Temp',     data: [...S.history.temp],     borderColor: '#ff8c42', borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: false },
+        { label: 'Humidity', data: [...S.history.humidity], borderColor: '#00ff88', borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: false },
+      ]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: {
+        legend: {
+          display: true,
+          labels: {
+            color: '#4a7a8a', font: { size: 9 },
+            boxWidth: 10, padding: 6
+          }
+        }
+      },
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#4a7a8a', font: { size: 9 } },
+          min: 0, max: 100
+        }
+      }
+    }
+  });
+}
+
+function updateLiveChart() {
+  if (!charts.live) return;
+  charts.live.data.datasets[0].data = [...S.history.moisture];
+  charts.live.data.datasets[1].data = [...S.history.temp];
+  charts.live.data.datasets[2].data = [...S.history.humidity];
+  charts.live.update('none');
+}
+
+function makeWaterChart() {
+  const ctx = document.getElementById('water-chart').getContext('2d');
+  return new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets: [{
+        data: S.history.water7,
+        backgroundColor: 'rgba(0,212,255,0.2)',
+        borderColor: 'rgba(0,212,255,0.75)',
+        borderWidth: 1, borderRadius: 2
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#4a7a8a', font: { size: 9 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#4a7a8a', font: { size: 9 } } }
+      }
+    }
+  });
+}
+
+function makeBottomChart() {
+  const ctx = document.getElementById('bottom-chart').getContext('2d');
+  return new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets: [{
+        label: 'Water (L)',
+        data: S.history.water7,
+        backgroundColor: [
+          'rgba(0,212,255,0.15)','rgba(0,212,255,0.15)','rgba(0,212,255,0.15)',
+          'rgba(0,212,255,0.15)','rgba(0,212,255,0.15)','rgba(0,212,255,0.15)',
+          'rgba(0,255,136,0.35)'
+        ],
+        borderColor: [
+          'rgba(0,212,255,0.6)','rgba(0,212,255,0.6)','rgba(0,212,255,0.6)',
+          'rgba(0,212,255,0.6)','rgba(0,212,255,0.6)','rgba(0,212,255,0.6)',
+          'rgba(0,255,136,0.9)'
+        ],
+        borderWidth: 1, borderRadius: 3
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#4a7a8a', font: { size: 9 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#4a7a8a', font: { size: 9 } } }
+      }
+    }
+  });
+}
+
+function makeSparkline(id, color, data) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return null;
+  return new Chart(ctx.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: data.map(() => ''),
+      datasets: [{
+        data,
+        borderColor: color,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0.4,
+        fill: true,
+        backgroundColor: color.replace('rgb(', 'rgba(').replace(')', ', 0.12)')
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: { x: { display: false }, y: { display: false } },
+      animation: { duration: 400 }
+    }
+  });
+}
+
+// Analytics charts (built when panel opens)
+let analyticsBuilt = false;
+function buildAnalyticsCharts() {
+  if (analyticsBuilt) return;
+  analyticsBuilt = true;
+  const days30 = Array.from({length:30}, (_, i) => `D${i+1}`);
+  const rand30 = (base, amp) => days30.map(() => base + rand(-amp, amp));
+
+  const opts30 = {
+    ...CHART_DEFAULTS,
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#4a7a8a', font: { size: 8 }, maxTicksLimit: 6 } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a7a8a', font: { size: 9 } } }
+    }
+  };
+
+  // Water usage 30-day
+  new Chart(document.getElementById('ap-chart-water').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: days30,
+      datasets: [{
+        data: rand30(4000, 800),
+        backgroundColor: 'rgba(0,212,255,0.2)', borderColor: 'rgba(0,212,255,0.7)',
+        borderWidth: 1, borderRadius: 2
+      }]
+    },
+    options: opts30
+  });
+
+  // Crop health 30-day line
+  new Chart(document.getElementById('ap-chart-health').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: days30,
+      datasets: [
+        { label: 'Corn', data: rand30(85, 8), borderColor: '#22bb44', borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+        { label: 'Wheat', data: rand30(90, 5), borderColor: '#ccaa22', borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+        { label: 'Tomato', data: rand30(62, 12), borderColor: '#ee4422', borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+        { label: 'Lettuce', data: rand30(38, 15), borderColor: '#55cc55', borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+      ]
+    },
+    options: {
+      ...opts30,
+      plugins: { legend: { display: true, labels: { color: '#4a7a8a', font: { size: 8 }, boxWidth: 8, padding: 6 } } }
+    }
+  });
+
+  // Sensor readings 7-day
+  new Chart(document.getElementById('ap-chart-sensor').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets: [
+        { label: 'Moisture', data: [58,62,60,65,61,63,62], borderColor: '#00d4ff', borderWidth: 1.5, pointRadius: 3, tension: 0.4 },
+        { label: 'Humidity', data: [68,72,70,74,71,73,71], borderColor: '#00ff88', borderWidth: 1.5, pointRadius: 3, tension: 0.4 },
+        { label: 'Temp', data: [27,28,30,26,29,28,28], borderColor: '#ff8c42', borderWidth: 1.5, pointRadius: 3, tension: 0.4 },
+      ]
+    },
+    options: {
+      ...opts30,
+      plugins: { legend: { display: true, labels: { color: '#4a7a8a', font: { size: 8 }, boxWidth: 8, padding: 6 } } }
+    }
+  });
+
+  // Irrigation events
+  new Chart(document.getElementById('ap-chart-irr').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: days30,
+      datasets: [
+        { label: 'Field A', data: rand30(2, 2).map(v => Math.max(0, v)), backgroundColor: 'rgba(0,212,255,0.5)', borderRadius: 2 },
+        { label: 'Field B', data: rand30(1.5, 1.5).map(v => Math.max(0, v)), backgroundColor: 'rgba(0,255,136,0.5)', borderRadius: 2 },
+        { label: 'Field C', data: rand30(2.5, 2).map(v => Math.max(0, v)), backgroundColor: 'rgba(255,204,0,0.5)', borderRadius: 2 },
+        { label: 'Field D', data: rand30(1, 1).map(v => Math.max(0, v)), backgroundColor: 'rgba(255,107,53,0.5)', borderRadius: 2 },
+      ]
+    },
+    options: {
+      ...opts30,
+      plugins: {
+        legend: { display: true, labels: { color: '#4a7a8a', font: { size: 8 }, boxWidth: 8, padding: 6 } }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#4a7a8a', font: { size: 8 }, maxTicksLimit: 6 } },
+        y: { stacked: true, grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#4a7a8a', font: { size: 9 } } }
+      }
+    }
+  });
+}
+
+// ================================================================
+// CLOCK
+// ================================================================
+function initClock() {
+  setInterval(() => {
+    const n = new Date();
+    document.getElementById('clock').textContent =
+      `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')}`;
+  }, 1000);
+}
+
+// ================================================================
+// WEB AUDIO API — SOUND ENGINE
+// ================================================================
+// All sounds are synthesized via WebAudio — no external files needed
+const audioNodes = {};
+
+function getAudioCtx() {
+  if (!S.audioCtx) {
+    try { S.audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return S.audioCtx;
+}
+
+function playSound(type) {
+  if (!S.soundEnabled) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume();
+
+  try {
+    if (type === 'click') {
+      // Short click: sine wave 800→200Hz, 0.08s
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(700, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.08);
+    }
+
+    if (type === 'water' && !audioNodes.water) {
+      // White noise filtered → water sound
+      const bufSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 800;
+      filter.Q.value = 0.5;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.08;
+      source.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      source.start();
+      audioNodes.water = { source, gain };
+    }
+
+    if (type === 'rain' && !audioNodes.rain) {
+      // Dense white noise → rain
+      const bufSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer; source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass'; filter.frequency.value = 1200;
+      const gain = ctx.createGain(); gain.gain.value = 0.1;
+      source.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+      source.start();
+      audioNodes.rain = { source, gain };
+    }
+
+    if (type === 'drone' && !audioNodes.drone) {
+      // Two oscillators → drone hum
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc1.type = 'sawtooth'; osc1.frequency.value = 120;
+      osc2.type = 'sawtooth'; osc2.frequency.value = 122;
+      gain.gain.value = 0.04;
+      osc1.connect(gain); osc2.connect(gain); gain.connect(ctx.destination);
+      osc1.start(); osc2.start();
+      audioNodes.drone = { osc1, osc2, gain };
+    }
+
+    if (type === 'ambient' && !audioNodes.ambient) {
+      // Very quiet low-freq hum — ambient farm
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 55;
+      gain.gain.value = 0.02;
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start();
+      audioNodes.ambient = { osc, gain };
+    }
+  } catch(e) {}
+}
+
+function stopSound(type) {
+  if (!audioNodes[type]) return;
+  try {
+    const n = audioNodes[type];
+    if (n.gain) { n.gain.gain.setTargetAtTime(0, S.audioCtx.currentTime, 0.3); }
+    setTimeout(() => {
+      try {
+        if (n.source) n.source.stop();
+        if (n.osc)    n.osc.stop();
+        if (n.osc1)   n.osc1.stop();
+        if (n.osc2)   n.osc2.stop();
+      } catch(e) {}
+      delete audioNodes[type];
+    }, 500);
+  } catch(e) { delete audioNodes[type]; }
+}
+
+function toggleSound() {
+  S.soundEnabled = !S.soundEnabled;
+  document.getElementById('sound-indicator').classList.toggle('muted', !S.soundEnabled);
+  document.getElementById('sound-label').textContent = S.soundEnabled ? 'SOUND ON' : 'SOUND OFF';
+  if (!S.soundEnabled) {
+    Object.keys(audioNodes).forEach(stopSound);
+  } else {
+    if (S.ctrl.irrigation) playSound('water');
+    if (S.ctrl.rain) playSound('rain');
+    if (S.ctrl.drone) playSound('drone');
+    playSound('ambient');
+  }
+}
+
+// ================================================================
+// UTILITY
+// ================================================================
+function setEl(id, html) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = html;
+}
+
+function setWidth(id, pct) {
+  const el = document.getElementById(id);
+  if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function rand(min, max) { return min + Math.random() * (max - min); }
+</script>
+</body>
+</html>
